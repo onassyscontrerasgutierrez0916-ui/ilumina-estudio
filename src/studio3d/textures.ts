@@ -1,0 +1,537 @@
+import * as THREE from 'three';
+import type { PhotoTransform, TextOverlayState, VesselId } from './types';
+
+export interface SublimationDrawOptions {
+  vesselId: VesselId;
+  baseColor: string;
+  image: HTMLImageElement | null;
+  photoTransform: PhotoTransform;
+  textOverlay: TextOverlayState;
+}
+
+export const WRAP_CANVAS_WIDTH = 2048;
+export const WRAP_CANVAS_HEIGHT = 1024;
+
+function isDarkColor(hex: string): boolean {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance < 0.48;
+}
+
+/**
+ * Draws the high-resolution sublimation artwork wrap texture onto a 2048×1024 canvas.
+ * Center (u = 0.5, x = 1024) maps directly to +Z facing the front camera.
+ */
+export function drawSublimationCanvas(
+  canvas: HTMLCanvasElement,
+  options: SublimationDrawOptions
+): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // 1. Clear to transparent so unprinted areas reveal the true PBR porcelain/steel body seamlessly
+  ctx.save();
+  ctx.clearRect(0, 0, W, H);
+  const isDark = isDarkColor(options.baseColor);
+
+  // 2. Uploaded Photo OR Tasteful Default Ilumina Estudio Sample Artwork
+  if (options.image) {
+    const img = options.image;
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+
+    if (iw > 0 && ih > 0) {
+      const { zoom, offsetX, offsetY, rotation, fit } = options.photoTransform;
+      const canvasRatio = W / H;
+      const imgRatio = iw / ih;
+
+      let drawW = W;
+      let drawH = H;
+
+      if (fit === 'cover') {
+        if (imgRatio > canvasRatio) {
+          drawH = H;
+          drawW = H * imgRatio;
+        } else {
+          drawW = W;
+          drawH = W / imgRatio;
+        }
+      } else {
+        if (imgRatio > canvasRatio) {
+          drawW = W * 0.86;
+          drawH = drawW / imgRatio;
+        } else {
+          drawH = H * 0.86;
+          drawW = drawH * imgRatio;
+        }
+      }
+
+      const cx = W * 0.5 + offsetX * (W * 0.5);
+      const cy = H * 0.5 + offsetY * (H * 0.45);
+      const rad = (rotation * Math.PI) / 180;
+
+      // Wrap seamlessly horizontally across 360° tumblers and full-wrap mug sleeves
+      const drawOffsets = [-W, 0, W];
+
+      for (const shift of drawOffsets) {
+        ctx.save();
+        ctx.translate(cx + shift, cy);
+        ctx.rotate(rad);
+        ctx.scale(zoom, zoom);
+        ctx.drawImage(img, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+        ctx.restore();
+      }
+    }
+  } else {
+    drawDefaultStudioArtwork(ctx, W, H, options.vesselId, isDark);
+  }
+
+  // 3. Optional Custom Text Overlay
+  // For mugs (handle at +X), front face (+Z) sits near u = 0.75; tumblers face +Z at u = 0.5
+  const trimmedText = options.textOverlay.text.trim();
+  if (trimmedText.length > 0) {
+    const isMug = options.vesselId === 'taza' || options.vesselId === 'taza_conica';
+    const fontSize = Math.round(92 * Math.max(0.5, Math.min(1.8, options.textOverlay.size)));
+    ctx.save();
+    ctx.font = `800 ${fontSize}px "Bricolage Grotesque", "DM Sans", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const baseTx = isMug ? W * 0.75 : W * 0.5;
+    const tx = baseTx + options.photoTransform.offsetX * (W * 0.25);
+    const ty = H * 0.5 + options.textOverlay.offsetY * H;
+
+    ctx.shadowColor = isDarkColor(options.textOverlay.color)
+      ? 'rgba(255,255,255,0.45)'
+      : 'rgba(11,13,18,0.45)';
+    ctx.shadowBlur = options.image ? 18 : 6;
+    ctx.shadowOffsetY = 2;
+
+    ctx.fillStyle = options.textOverlay.color;
+    ctx.fillText(trimmedText, tx, ty, W * 0.5);
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function drawDefaultStudioArtwork(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  vesselId: VesselId,
+  isDark: boolean
+): void {
+  const cy = H * 0.5;
+  const isMug = vesselId === 'taza' || vesselId === 'taza_conica';
+
+  // Flowing CMY sublimation silk ribbon sweeping seamlessly all the way to the handle
+  const ribbonGrad = ctx.createLinearGradient(0, cy - H * 0.28, W, cy + H * 0.28);
+  ribbonGrad.addColorStop(0, '#00A8C8');
+  ribbonGrad.addColorStop(0.35, '#00A8C8');
+  ribbonGrad.addColorStop(0.55, '#D1116B');
+  ribbonGrad.addColorStop(0.85, '#FFD13B');
+  ribbonGrad.addColorStop(1, '#00A8C8');
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0, cy + H * 0.14);
+  ctx.bezierCurveTo(W * 0.22, cy - H * 0.34, W * 0.42, cy + H * 0.34, W * 0.65, cy - H * 0.16);
+  ctx.bezierCurveTo(W * 0.82, cy - H * 0.42, W * 0.92, cy + H * 0.28, W, cy + H * 0.14);
+  ctx.lineTo(W, cy + H * 0.26);
+  ctx.bezierCurveTo(W * 0.9, cy + H * 0.42, W * 0.8, cy - H * 0.22, W * 0.63, cy - H * 0.02);
+  ctx.bezierCurveTo(W * 0.41, cy + H * 0.48, W * 0.2, cy - H * 0.18, 0, cy + H * 0.26);
+  ctx.closePath();
+  ctx.globalAlpha = isDark ? 0.34 : 0.22;
+  ctx.fillStyle = ribbonGrad;
+  ctx.fill();
+  ctx.restore();
+
+  // For mugs: render crisp brand emblem on BOTH front (+Z, u=0.75) and back (-Z, u=0.25) faces
+  const emblemCenters = isMug ? [W * 0.25, W * 0.75] : [W * 0.5];
+
+  for (const cx of emblemCenters) {
+    const rings = [
+      { x: cx - 220, y: cy - 115, r: 62, color: '#00A8C8', alpha: isDark ? 0.32 : 0.18 },
+      { x: cx + 210, y: cy + 100, r: 78, color: '#D1116B', alpha: isDark ? 0.32 : 0.18 },
+      { x: cx + 140, y: cy - 135, r: 40, color: '#FFD13B', alpha: isDark ? 0.46 : 0.32 },
+    ];
+    for (const ring of rings) {
+      ctx.save();
+      ctx.globalAlpha = ring.alpha;
+      ctx.fillStyle = ring.color;
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const frameW = isMug ? 560 : 700;
+    const frameH = isMug ? 280 : 310;
+    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(11,13,18,0.14)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(cx - frameW / 2, cy - frameH / 2, frameW, frameH);
+
+    // Tiny tri-color ink bar above title
+    ctx.fillStyle = '#00A8C8';
+    ctx.fillRect(cx - 66, cy - 92, 42, 10);
+    ctx.fillStyle = '#D1116B';
+    ctx.fillRect(cx - 21, cy - 92, 42, 10);
+    ctx.fillStyle = '#FFD13B';
+    ctx.fillRect(cx + 24, cy - 92, 42, 10);
+
+    ctx.fillStyle = isDark ? '#FFFFFF' : '#0B0D12';
+    ctx.font = `800 ${isMug ? 68 : 92}px "Bricolage Grotesque", "DM Sans", sans-serif`;
+    ctx.fillText('TU FOTO AQUÍ', cx, cy - 4);
+
+    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.78)' : '#475467';
+    ctx.font = `600 ${isMug ? 28 : 34}px "DM Sans", sans-serif`;
+    ctx.fillText('ILUMINA ESTUDIO · 3D', cx, cy + 72);
+    ctx.restore();
+  }
+}
+
+/**
+ * Generates a subtle procedural roughness micro-grain map so ceramic glaze
+ * and brushed stainless steel catch light realistically up close.
+ */
+export function createMicroGrainTexture(
+  type: 'ceramic' | 'brushed',
+  size = 512
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    if (type === 'brushed') {
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, size, size);
+      for (let y = 0; y < size; y++) {
+        const shade = Math.floor(110 + (Math.random() - 0.5) * 44);
+        ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+        ctx.fillRect(0, y, size, 1);
+      }
+    } else {
+      ctx.fillStyle = '#404040';
+      ctx.fillRect(0, 0, size, size);
+      const imageData = ctx.getImageData(0, 0, size, size);
+      const d = imageData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = Math.floor(52 + (Math.random() - 0.5) * 18);
+        d[i] = v;
+        d[i + 1] = v;
+        d[i + 2] = v;
+        d[i + 3] = 255;
+      }
+      ctx.putImageData(imageData, 0, 0);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(type === 'brushed' ? 2 : 3, type === 'brushed' ? 4 : 2);
+  // Linear data map (NoColorSpace)
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Generates a delicate ceramic kiln micro-bump map so porcelain glaze catches
+ * soft studio light naturally instead of looking mathematically sterile.
+ */
+export function createCeramicBumpTexture(size = 512): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const imgData = ctx.createImageData(size, size);
+    const d = imgData.data;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        // Gentle concentric lathe/wheel ripple + ultra-fine glaze wave
+        const wave =
+          Math.sin(y * 0.09) * 3.5 +
+          Math.sin(x * 0.045 + y * 0.03) * 2.5 +
+          Math.cos(x * 0.021 - y * 0.065) * 2.0;
+        const v = Math.max(0, Math.min(255, Math.round(128 + wave)));
+        const idx = (y * size + x) * 4;
+        d[idx] = v;
+        d[idx + 1] = v;
+        d[idx + 2] = v;
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 2);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Generates paired procedural chiseled-stone / raw-concrete / limestone PBR textures
+ * (albedo + linear roughness + bump) for the floating display slab and podium.
+ */
+export function createPodiumSurfaceTextures(
+  mode: 'spotlight' | 'editorial' | 'claro',
+  size = 1024
+): { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const cCtx = colorCanvas.getContext('2d');
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const rCtx = roughCanvas.getContext('2d');
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bCtx = bumpCanvas.getContext('2d');
+
+  const palette =
+    mode === 'spotlight'
+      ? { base: [132, 130, 126], vein: [72, 70, 68], highlight: [196, 193, 187], rBase: 214 }
+      : mode === 'claro'
+        ? { base: [212, 218, 226], vein: [176, 184, 198], highlight: [238, 242, 247], rBase: 168 }
+        : { base: [206, 196, 182], vein: [164, 150, 134], highlight: [234, 226, 214], rBase: 178 };
+
+  if (cCtx && rCtx && bCtx) {
+    cCtx.fillStyle = `rgb(${palette.base[0]},${palette.base[1]},${palette.base[2]})`;
+    cCtx.fillRect(0, 0, size, size);
+
+    rCtx.fillStyle = `rgb(${palette.rBase},${palette.rBase},${palette.rBase})`;
+    rCtx.fillRect(0, 0, size, size);
+
+    bCtx.fillStyle = 'rgb(128,128,128)';
+    bCtx.fillRect(0, 0, size, size);
+
+    let seed = mode === 'spotlight' ? 137 : mode === 'claro' ? 47 : 19;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+
+    // Broad organic stone density clouds
+    for (let i = 0; i < 65; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const r = size * (0.04 + rand() * 0.14);
+      const isDarkPatch = rand() > 0.45;
+      const grad = cCtx.createRadialGradient(x, y, 0, x, y, r);
+      const col = isDarkPatch ? palette.vein : palette.highlight;
+      grad.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},${0.1 + rand() * 0.18})`);
+      grad.addColorStop(1, `rgba(${col[0]},${col[1]},${col[2]},0)`);
+      cCtx.fillStyle = grad;
+      cCtx.fillRect(x - r, y - r, r * 2, r * 2);
+
+      const bGrad = bCtx.createRadialGradient(x, y, 0, x, y, r);
+      const bv = isDarkPatch ? 82 : 172;
+      bGrad.addColorStop(0, `rgba(${bv},${bv},${bv},${0.22 + rand() * 0.25})`);
+      bGrad.addColorStop(1, 'rgba(128,128,128,0)');
+      bCtx.fillStyle = bGrad;
+      bCtx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+
+    // Chiseled sedimentary horizontal cracks & rock striations
+    const strataCount = mode === 'spotlight' ? 58 : 26;
+    for (let i = 0; i < strataCount; i++) {
+      const y = rand() * size;
+      const thick = mode === 'spotlight' ? 1.5 + rand() * 7 : 2 + rand() * 4;
+      const isFissure = mode === 'spotlight' && rand() > 0.52;
+      cCtx.strokeStyle = isFissure
+        ? `rgba(28,27,26,${0.25 + rand() * 0.35})`
+        : `rgba(${palette.vein[0]},${palette.vein[1]},${palette.vein[2]},${0.12 + rand() * 0.2})`;
+      cCtx.lineWidth = thick;
+      cCtx.beginPath();
+      for (let x = 0; x <= size; x += 18) {
+        const wave =
+          Math.sin(x * 0.018 + i * 2.1) * (6 + rand() * 3) +
+          Math.cos(x * 0.065 + i * 0.9) * 3;
+        if (x === 0) cCtx.moveTo(x, y + wave);
+        else cCtx.lineTo(x, y + wave);
+      }
+      cCtx.stroke();
+
+      bCtx.strokeStyle = isFissure
+        ? `rgba(28,28,28,${0.45 + rand() * 0.4})`
+        : `rgba(88,88,88,${0.25 + rand() * 0.25})`;
+      bCtx.lineWidth = thick * 1.1;
+      bCtx.stroke();
+    }
+
+    // Crisp mineral pits, porous grit & tiny stone aggregate flecks
+    const gritCount = mode === 'spotlight' ? 6800 : 2800;
+    for (let i = 0; i < gritCount; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const r = 0.5 + rand() * (mode === 'spotlight' ? 2.4 : 1.7);
+      const dark = rand() > 0.36;
+      const col = dark ? palette.vein : palette.highlight;
+      cCtx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${
+        (mode === 'spotlight' ? 0.14 : 0.08) + rand() * 0.24
+      })`;
+      cCtx.beginPath();
+      cCtx.arc(x, y, r, 0, Math.PI * 2);
+      cCtx.fill();
+
+      const rv = Math.max(120, Math.min(250, Math.floor(palette.rBase + (rand() - 0.5) * 60)));
+      rCtx.fillStyle = `rgb(${rv},${rv},${rv})`;
+      rCtx.fillRect(x, y, r + 1, r + 1);
+
+      const bv = dark ? Math.floor(45 + rand() * 55) : Math.floor(155 + rand() * 65);
+      bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      bCtx.fillRect(x, y, r + 0.8, r + 0.8);
+    }
+
+    // Center overhead spotlight glow baked subtly into spotlight slab top feel
+    if (mode === 'spotlight') {
+      const centerGlow = cCtx.createRadialGradient(
+        size / 2,
+        size / 2,
+        size * 0.06,
+        size / 2,
+        size / 2,
+        size * 0.48
+      );
+      centerGlow.addColorStop(0, 'rgba(255,250,240,0.22)');
+      centerGlow.addColorStop(0.55, 'rgba(255,250,240,0.04)');
+      centerGlow.addColorStop(1, 'rgba(0,0,0,0.24)');
+      cCtx.fillStyle = centerGlow;
+      cCtx.fillRect(0, 0, size, size);
+    }
+  }
+
+  const map = new THREE.CanvasTexture(colorCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.needsUpdate = true;
+
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.needsUpdate = true;
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.needsUpdate = true;
+
+  return { map, roughnessMap, bumpMap };
+}
+
+/**
+ * Generates a bright radial overhead spotlight pool projected on the dark studio floor.
+ */
+export function createSpotlightPoolTexture(size = 1024): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, size, size);
+    const grad = ctx.createRadialGradient(
+      size / 2,
+      size / 2,
+      size * 0.04,
+      size / 2,
+      size / 2,
+      size * 0.5
+    );
+    grad.addColorStop(0, 'rgba(232,228,220,0.88)');
+    grad.addColorStop(0.32, 'rgba(182,179,174,0.62)');
+    grad.addColorStop(0.58, 'rgba(98,97,96,0.26)');
+    grad.addColorStop(0.82, 'rgba(38,39,42,0.06)');
+    grad.addColorStop(1, 'rgba(18,19,22,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Generates a soft-edged elliptical floating-slab shadow disc matching the reference photo.
+ */
+export function createFloatingShadowTexture(size = 512): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, size, size);
+    const grad = ctx.createRadialGradient(
+      size / 2,
+      size / 2,
+      size * 0.2,
+      size / 2,
+      size / 2,
+      size * 0.49
+    );
+    grad.addColorStop(0, 'rgba(10,12,16,0.94)');
+    grad.addColorStop(0.76, 'rgba(12,14,18,0.88)');
+    grad.addColorStop(0.88, 'rgba(12,14,18,0.42)');
+    grad.addColorStop(1, 'rgba(12,14,18,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Generates a soft radial contact shadow plane texture directly beneath the vessel.
+ * Dual-falloff curve produces both a crisp ambient occlusion core right at the rim
+ * and a wide feathered studio penumbra.
+ */
+export function createContactShadowTexture(size = 512): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(
+      size / 2,
+      size / 2,
+      size * 0.04,
+      size / 2,
+      size / 2,
+      size * 0.49
+    );
+    grad.addColorStop(0, 'rgba(8,9,12,0.82)');
+    grad.addColorStop(0.28, 'rgba(8,9,12,0.52)');
+    grad.addColorStop(0.54, 'rgba(8,9,12,0.18)');
+    grad.addColorStop(0.78, 'rgba(8,9,12,0.04)');
+    grad.addColorStop(1, 'rgba(8,9,12,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}

@@ -52,6 +52,8 @@ export interface CartItem {
   fileName: string | null;
   fileType: string | null;
   previewDataUrl: string | null;
+  printFileDataUrl?: string | null;
+  designSpecs?: string | null;
   notes: string;
 }
 
@@ -65,14 +67,16 @@ export interface StoreOrder {
   itemCount: number;
   totalEstimate: number;
   status: OrderStatus;
+  designSpecs?: string | null;
 }
 
 export interface StoreSettings {
   whatsappNumber: string;
   storeName: string;
   deliveryNote: string;
-  logoUrl?: string;
-  logoSize?: number;
+  logoUrl?: string | null;
+  logoHeight?: number;
+  logoSize?: number; // valor guardado por el editor anterior
 }
 
 export type DailyVisitsMap = Record<string, number>;

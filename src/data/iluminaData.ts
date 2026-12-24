@@ -6,6 +6,8 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   whatsappNumber: '',
   storeName: 'Ilumina Estudio',
   deliveryNote: 'Entrega local y envíos en toda RD.',
+  logoUrl: null,
+  logoHeight: 40,
 };
 
 import IMG_CAMISETAS from '../assets/images/product_camisetas_1798076587422.jpg';

@@ -19,7 +19,7 @@ import { CartDrawer } from './components/CartDrawer';
 import { FolderSection } from './components/FolderSection';
 import { Header } from './components/Header';
 import { HeroShowcase } from './components/HeroShowcase';
-import { IluminaLogo, LogoContext } from './components/IluminaLogo';
+import { IluminaLogo } from './components/IluminaLogo';
 import { InlineUploadCard } from './components/InlineUploadCard';
 import { MobileBottomNav, type MobileNavTab } from './components/MobileBottomNav';
 import { MobilePreviewModal } from './components/MobilePreviewModal';
@@ -30,7 +30,9 @@ import {
 } from './components/ProductCatalogSection';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { QuoteModal } from './components/QuoteModal';
+import { Studio3DSection } from './components/Studio3DSection';
 import { DEFAULT_SETTINGS, ORDER_STEPS, PRODUCTS, TRUST_ITEMS } from './data/iluminaData';
+import { sanitizeLogoUrl } from './utils/imageCompress';
 import { getEffectiveOffer } from './utils/productTheme';
 import {
   loadSavedTheme,
@@ -159,8 +161,6 @@ function loadSavedSettings(): StoreSettings {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return DEFAULT_SETTINGS;
     return {
-      logoUrl: typeof parsed.logoUrl === 'string' ? parsed.logoUrl : undefined,
-      logoSize: typeof parsed.logoSize === 'number' ? parsed.logoSize : undefined,
       storeName:
         typeof parsed.storeName === 'string' && parsed.storeName.trim()
           ? parsed.storeName
@@ -173,6 +173,11 @@ function loadSavedSettings(): StoreSettings {
         typeof parsed.deliveryNote === 'string' && parsed.deliveryNote.trim()
           ? parsed.deliveryNote
           : DEFAULT_SETTINGS.deliveryNote,
+      logoUrl: sanitizeLogoUrl(parsed.logoUrl),
+      logoHeight:
+        typeof (parsed.logoHeight ?? parsed.logoSize) === 'number'
+          ? Math.min(60, Math.max(28, Math.round(parsed.logoHeight ?? parsed.logoSize)))
+          : DEFAULT_SETTINGS.logoHeight,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -300,7 +305,28 @@ export default function App() {
       if (error) return;
       for (const row of data ?? []) {
         if (row.key === 'products') setProducts(row.value);
-        if (row.key === 'settings') setSettings(row.value);
+        if (row.key === 'settings' && row.value && typeof row.value === 'object') {
+          const remote = row.value as Partial<StoreSettings>;
+          setSettings({
+            storeName:
+              typeof remote.storeName === 'string' && remote.storeName.trim()
+                ? remote.storeName
+                : DEFAULT_SETTINGS.storeName,
+            whatsappNumber:
+              typeof remote.whatsappNumber === 'string'
+                ? remote.whatsappNumber
+                : DEFAULT_SETTINGS.whatsappNumber,
+            deliveryNote:
+              typeof remote.deliveryNote === 'string' && remote.deliveryNote.trim()
+                ? remote.deliveryNote
+                : DEFAULT_SETTINGS.deliveryNote,
+            logoUrl: sanitizeLogoUrl(remote.logoUrl),
+            logoHeight:
+        typeof (remote.logoHeight ?? remote.logoSize) === 'number'
+          ? Math.min(60, Math.max(28, Math.round(remote.logoHeight ?? remote.logoSize)))
+                : DEFAULT_SETTINGS.logoHeight,
+          });
+        }
         if (row.key === 'hero') setHeroImages(row.value);
       }
       setRemoteReady(true);
@@ -365,6 +391,7 @@ export default function App() {
           item.previewDataUrl && item.previewDataUrl.length > 150000
             ? null
             : item.previewDataUrl,
+        printFileDataUrl: null,
       }));
       window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(serializable));
     } catch {
@@ -387,6 +414,22 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [settings]);
+
+  useEffect(() => {
+    const safe = sanitizeLogoUrl(settings.logoUrl);
+    let iconLink = document.querySelector<HTMLLinkElement>('link[data-dynamic-favicon="true"]');
+    if (safe) {
+      if (!iconLink) {
+        iconLink = document.createElement('link');
+        iconLink.rel = 'icon';
+        iconLink.setAttribute('data-dynamic-favicon', 'true');
+        document.head.appendChild(iconLink);
+      }
+      iconLink.href = safe;
+    } else if (iconLink) {
+      iconLink.remove();
+    }
+  }, [settings.logoUrl]);
 
   useEffect(() => {
     try {
@@ -576,6 +619,10 @@ export default function App() {
     const summary = items
       .map((item) => `${item.quantity}× ${item.productTitle}`)
       .join(', ');
+    const designSpecs = items
+      .filter((item) => Boolean(item.designSpecs))
+      .map((item) => `[${item.productTitle}]\n${item.designSpecs}`)
+      .join('\n\n') || null;
     const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
     const newOrder: StoreOrder = {
       id: `WA-${crypto.randomUUID().slice(0, 8)}`,
@@ -585,23 +632,12 @@ export default function App() {
       totalEstimate: Math.max(0, Number.isFinite(total) ? total : 0),
       status: 'pendiente',
       createdAt: formatRdTimestamp(new Date()),
+      designSpecs,
     };
     setOrders((prev) => [newOrder, ...prev]);
     saveOrder(newOrder);
     setToastMessage('Pedido guardado en el panel');
   };
-
-  // El logo elegido también es el icono de la pestaña.
-  useEffect(() => {
-    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]') ?? document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon' }));
-    const original = icon.getAttribute('href');
-    if (!settings.logoUrl) return;
-    icon.href = settings.logoUrl;
-    return () => {
-      if (original) icon.setAttribute('href', original);
-      else icon.removeAttribute('href');
-    };
-  }, [settings.logoUrl]);
 
   const handleUpdateSettings = (next: StoreSettings) => {
     setSettings(next);
@@ -655,7 +691,6 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <LogoContext.Provider value={{ url: settings.logoUrl, size: settings.logoSize }}>
       <div className="min-h-screen flex flex-col theme-canvas">
         <PointerTrail />
 
@@ -670,6 +705,9 @@ export default function App() {
           products={products}
           cartCount={cart.length}
           siteTheme={siteTheme}
+          logoUrl={settings.logoUrl}
+          logoHeight={settings.logoHeight}
+          storeName={settings.storeName}
           onChangeTheme={setSiteTheme}
           onOpenCart={() => setCartOpen(true)}
           onOpenAdmin={handleOpenAdmin}
@@ -728,13 +766,12 @@ export default function App() {
                   <span>Explorar catálogo</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
-                <button
-                  type="button"
-                  onClick={() => openQuoteModal('camisetas')}
-                  className="inline-flex h-10 items-center rounded-full bg-white/20 border border-white/30 px-4 text-xs font-bold text-white backdrop-blur-xs whitespace-nowrap cursor-pointer"
+                <a
+                  href="#estudio-3d"
+                  className="inline-flex h-10 items-center rounded-full bg-white/20 border border-white/30 px-4 text-xs font-bold text-white backdrop-blur-xs whitespace-nowrap"
                 >
-                  Subir arte
-                </button>
+                  Estudio 3D
+                </a>
               </div>
 
               {/* Featured product focal card anchored inside mobile hero */}
@@ -867,13 +904,13 @@ export default function App() {
                     </motion.button>
 
                     <motion.a
-                      href="#productos"
+                      href="#estudio-3d"
                       whileHover={{ y: -2, scale: 1.02 }}
                       whileTap={{ scale: 0.96 }}
                       transition={{ type: 'spring', stiffness: 420, damping: 24 }}
                       className="inline-flex h-11 items-center gap-2 rounded-full bg-[#0B0D12] border border-white/15 px-6 text-sm font-semibold text-white hover:bg-[#1E2430] whitespace-nowrap shrink-0"
                     >
-                      <span>Explorar productos</span>
+                      <span>Probar en 3D</span>
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </motion.a>
                   </motion.div>
@@ -951,17 +988,36 @@ export default function App() {
             />
           </FolderSection>
 
-          {/* FOLDER 02 — PERSONALIZA */}
+          {/* FOLDER 02 — ESTUDIO 3D */}
+          <FolderSection
+            id="estudio-3d"
+            tabIndex="02"
+            tabLabel="Estudio 3D"
+            accentColor="#D1116B"
+            sheetAccentColor="#FCE7F1"
+            surfaceClassName="theme-surface"
+            tabTextClassName="text-white"
+            tabOffsetClassName="justify-start sm:justify-center"
+            zIndexClass="z-20"
+          >
+            <Studio3DSection
+              isDarkPage={siteTheme === 'oscuro'}
+              onOrder3DDesign={handleAddToCart}
+              onNotify={(msg) => setToastMessage(msg)}
+            />
+          </FolderSection>
+
+          {/* FOLDER 03 — PERSONALIZA */}
           <FolderSection
             id="personaliza"
-            tabIndex="02"
+            tabIndex="03"
             tabLabel="Personaliza"
             accentColor="#FFD13B"
             sheetAccentColor="#FFF8DF"
-            surfaceClassName="theme-surface"
+            surfaceClassName="theme-canvas"
             tabTextClassName="text-[#0B0D12]"
             tabOffsetClassName="justify-start sm:justify-center"
-            zIndexClass="z-20"
+            zIndexClass="z-30"
           >
             <section className="pt-12 pb-24 lg:pt-14 lg:pb-28">
               <div className="mx-auto max-w-[1200px] px-6 lg:px-10">
@@ -1055,17 +1111,17 @@ export default function App() {
             </section>
           </FolderSection>
 
-          {/* FOLDER 03 — CONTACTO */}
+          {/* FOLDER 04 — CONTACTO */}
           <FolderSection
             id="contacto"
-            tabIndex="03"
+            tabIndex="04"
             tabLabel="Contacto"
-            accentColor="#D1116B"
-            sheetAccentColor="#FCE7F1"
+            accentColor="#14171F"
+            sheetAccentColor="#E4E7EC"
             surfaceClassName="bg-[#0B0D12] text-white"
             tabTextClassName="text-white"
             tabOffsetClassName="justify-start sm:justify-end"
-            zIndexClass="z-30"
+            zIndexClass="z-40"
             isLast
           >
             <section
@@ -1126,8 +1182,13 @@ export default function App() {
         {/* Bottom footer bar (extra bottom padding on mobile so floating dock never overlaps) */}
         <footer className="bg-[#0B0D12] text-gray-300 pb-24 md:pb-0">
           <div className="mx-auto flex max-w-[1200px] flex-col gap-5 px-6 py-6 md:flex-row md:items-center md:justify-between lg:px-10">
-            <a href="#inicio" aria-label="Ilumina Estudio — Volver arriba" className="w-fit">
-              <IluminaLogo inverted height={40} />
+            <a href="#inicio" aria-label={`${settings.storeName} — Volver arriba`} className="w-fit">
+              <IluminaLogo
+                inverted
+                logoUrl={settings.logoUrl}
+                logoHeight={settings.logoHeight}
+                alt={settings.storeName}
+              />
             </a>
 
             <nav
@@ -1136,6 +1197,12 @@ export default function App() {
             >
               <a href="#productos" className="hover:text-white transition-colors">
                 Productos
+              </a>
+              <span aria-hidden="true" className="text-white/25">
+                |
+              </span>
+              <a href="#estudio-3d" className="hover:text-white transition-colors">
+                Estudio 3D
               </a>
               <span aria-hidden="true" className="text-white/25">
                 |
@@ -1317,7 +1384,6 @@ export default function App() {
           )}
         </div>
       </div>
-      </LogoContext.Provider>
     </MotionConfig>
   );
 }
