@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Eye, EyeOff, Lock, ShieldCheck, X } from 'lucide-react';
+import { supabase } from '../lib/supabase';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
 export type AdminAuthMode = 'env' | 'claimed' | 'setup';
@@ -14,6 +15,7 @@ interface AdminLoginModalProps {
 export function AdminLoginModal({ open, onClose, onAuthenticated }: AdminLoginModalProps) {
   const [mode, setMode] = useState<AdminAuthMode | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -27,36 +29,13 @@ export function AdminLoginModal({ open, onClose, onAuthenticated }: AdminLoginMo
 
   useEffect(() => {
     if (!open) return;
-    let cancelled = false;
-
     setPassword('');
     setConfirmPassword('');
     setShowPassword(false);
     setError(null);
-    setLoadingStatus(true);
-
-    fetch('/api/admin/status')
-      .then(async (res) => {
-        if (!res.ok) throw new Error('No se pudo verificar el estado de acceso.');
-        return res.json() as Promise<{ mode: AdminAuthMode }>;
-      })
-      .then((data) => {
-        if (cancelled) return;
-        setMode(data.mode);
-        window.requestAnimationFrame(() => passwordInputRef.current?.focus());
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setError('No se pudo conectar con el servidor de acceso.');
-        setMode('env');
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingStatus(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
+    setLoadingStatus(false);
+    setMode('claimed');
+    window.requestAnimationFrame(() => passwordInputRef.current?.focus());
   }, [open]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -65,45 +44,28 @@ export function AdminLoginModal({ open, onClose, onAuthenticated }: AdminLoginMo
 
     setError(null);
 
-    if (mode === 'setup') {
-      if (password.length < 6) {
-        setError('La contraseña debe tener al menos 6 caracteres.');
-        return;
-      }
-      if (password !== confirmPassword) {
-        setError('Las contraseñas no coinciden.');
-        return;
-      }
-    } else if (!password) {
-      setError('Escribe la contraseña para entrar.');
+    if (!email || !password) {
+      setError('Escribe tu correo y contraseña.');
       return;
     }
 
     setSubmitting(true);
-    const endpoint = mode === 'setup' ? '/api/admin/setup' : '/api/admin/login';
-
     try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
-      });
-      const data = (await response.json().catch(() => ({}))) as {
-        token?: string;
-        mode?: AdminAuthMode;
-        error?: string;
-      };
-
-      if (!response.ok || !data.token) {
-        setError(data.error || 'No se pudo iniciar sesión.');
+      const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password });
+      if (authError || !data.session) {
+        setError('Correo o contraseña incorrectos.');
         return;
       }
-
+      const { data: admin } = await supabase.from('admins').select('user_id').maybeSingle();
+      if (!admin) {
+        await supabase.auth.signOut();
+        setError('Esta cuenta no es administradora.');
+        return;
+      }
       setPassword('');
-      setConfirmPassword('');
-      onAuthenticated(data.token, data.mode ?? (mode === 'setup' ? 'claimed' : mode));
+      onAuthenticated(data.session.access_token, 'claimed');
     } catch {
-      setError('No se pudo conectar con el servidor. Intenta de nuevo.');
+      setError('No se pudo conectar. Intenta de nuevo.');
     } finally {
       setSubmitting(false);
     }
@@ -182,6 +144,16 @@ export function AdminLoginModal({ open, onClose, onAuthenticated }: AdminLoginMo
                     caracteres para bloquear el panel de administración.
                   </p>
                 )}
+
+                <input
+                  type="email"
+                  aria-label="Correo"
+                  autoComplete="username"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Correo del administrador"
+                  className="w-full rounded-xl border border-[#2A354A] bg-[#182030] px-3.5 py-2.5 text-sm text-white placeholder:text-[#64748B] focus:border-[#98FF00] focus:outline-none"
+                />
 
                 <div>
                   <label

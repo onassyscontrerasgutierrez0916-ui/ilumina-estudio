@@ -1,3 +1,4 @@
+import { supabase } from '../lib/supabase';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -1588,29 +1589,27 @@ export function AdminPanel({
                           }
                           setPwSaving(true);
                           try {
-                            const res = await fetch('/api/admin/change-password', {
-                              method: 'POST',
-                              headers: {
-                                'Content-Type': 'application/json',
-                                Authorization: `Bearer ${adminToken}`,
-                              },
-                              body: JSON.stringify({ currentPassword, newPassword }),
-                            });
-                            const data = (await res.json().catch(() => ({}))) as {
-                              token?: string;
-                              error?: string;
-                            };
-                            if (!res.ok || !data.token) {
-                              setPwError(data.error || 'No se pudo actualizar la contraseña.');
+                            const { data: userData } = await supabase.auth.getUser();
+                            const email = userData.user?.email;
+                            const check = email
+                              ? await supabase.auth.signInWithPassword({ email, password: currentPassword })
+                              : null;
+                            if (!check || check.error) {
+                              setPwError('La contraseña actual no coincide.');
                               return;
                             }
-                            onPasswordChanged?.(data.token);
+                            const { error } = await supabase.auth.updateUser({ password: newPassword });
+                            if (error) {
+                              setPwError('No se pudo actualizar la contraseña.');
+                              return;
+                            }
+                            onPasswordChanged?.(check.data.session.access_token);
                             setCurrentPassword('');
                             setNewPassword('');
                             setConfirmNewPassword('');
                             setPwSuccess('Contraseña actualizada correctamente.');
                           } catch {
-                            setPwError('Error de conexión con el servidor.');
+                            setPwError('Error de conexión.');
                           } finally {
                             setPwSaving(false);
                           }
@@ -1694,7 +1693,7 @@ export function AdminPanel({
                   <div className="rounded-2xl border border-[#1E2636] bg-[#0F141F] p-6 space-y-4">
                     <h3 className="font-display text-base font-bold text-white">Respaldo local</h3>
                     <p className="text-xs leading-relaxed text-[#94A3B8]">
-                      Los datos se almacenan localmente en este navegador. Puedes descargar un
+                      El catálogo, los ajustes y los pedidos se guardan en Supabase. Puedes descargar un
                       respaldo JSON de tu catálogo en cualquier momento.
                     </p>
                     <button

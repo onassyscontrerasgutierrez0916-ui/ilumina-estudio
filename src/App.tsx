@@ -12,6 +12,7 @@ import {
   Truck,
   Youtube,
 } from 'lucide-react';
+import { supabase } from './lib/supabase';
 import { AdminLoginModal, type AdminAuthMode } from './components/AdminLoginModal';
 import { AdminPanel } from './components/AdminPanel';
 import { CartDrawer } from './components/CartDrawer';
@@ -289,6 +290,47 @@ export default function App() {
     }
   }, [siteTheme]);
 
+  const [remoteReady, setRemoteReady] = useState(false);
+
+  // Catálogo, ajustes y portada: se leen de Supabase para todos los visitantes.
+  useEffect(() => {
+    supabase.from('site_content').select('key,value').then(({ data, error }) => {
+      if (error) return;
+      for (const row of data ?? []) {
+        if (row.key === 'products') setProducts(row.value);
+        if (row.key === 'settings') setSettings(row.value);
+        if (row.key === 'hero') setHeroImages(row.value);
+      }
+      setRemoteReady(true);
+    });
+  }, []);
+
+  // Solo con sesión de administrador se publican los cambios.
+  useEffect(() => {
+    if (!adminToken || !remoteReady) return;
+    supabase
+      .from('site_content')
+      .upsert([
+        { key: 'products', value: products },
+        { key: 'settings', value: settings },
+        { key: 'hero', value: heroImages },
+      ])
+      .then(({ error }) => {
+        if (error) setToastMessage('No se pudieron publicar los cambios');
+      });
+  }, [adminToken, remoteReady, products, settings, heroImages]);
+
+  useEffect(() => {
+    if (!adminToken) return;
+    supabase
+      .from('orders')
+      .select('data')
+      .order('created_at', { ascending: false })
+      .then(({ data }) => {
+        if (data) setOrders(data.map((row) => row.data as StoreOrder));
+      });
+  }, [adminToken]);
+
   useEffect(() => {
     try {
       window.localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(products));
@@ -468,8 +510,20 @@ export default function App() {
     setToastMessage('Catálogo restablecido');
   };
 
+  const saveOrder = (order: StoreOrder) => {
+    supabase.from('orders').insert({ id: order.id, data: order }).then(({ error }) => {
+      if (error) console.error('No se guardó el pedido:', error.message);
+    });
+  };
+
   const handleUpdateOrderStatus = (id: string, status: OrderStatus) => {
     setOrders((prev) => prev.map((order) => (order.id === id ? { ...order, status } : order)));
+    const current = orders.find((order) => order.id === id);
+    if (current) {
+      supabase.from('orders').update({ data: { ...current, status } }).eq('id', id).then(({ error }) => {
+        if (error) setToastMessage('No se pudo guardar el cambio en la nube');
+      });
+    }
     setToastMessage(status === 'completado' ? 'Pedido marcado como vendido' : 'Estado actualizado');
   };
 
@@ -479,7 +533,7 @@ export default function App() {
     totalEstimate: number
   ) => {
     const newOrder: StoreOrder = {
-      id: `ORD-${Date.now().toString().slice(-6)}`,
+      id: `ORD-${crypto.randomUUID().slice(0, 8)}`,
       customerName: customerName.trim() || 'Cliente en tienda',
       itemsSummary: itemsSummary.trim() || 'Pedido manual',
       itemCount: 1,
@@ -488,11 +542,15 @@ export default function App() {
       createdAt: formatRdTimestamp(new Date()),
     };
     setOrders((prev) => [newOrder, ...prev]);
+    saveOrder(newOrder);
     setToastMessage(`Pedido registrado: ${newOrder.customerName}`);
   };
 
   const handleDeleteOrder = (id: string) => {
     setOrders((prev) => prev.filter((order) => order.id !== id));
+    supabase.from('orders').delete().eq('id', id).then(({ error }) => {
+      if (error) setToastMessage('No se pudo eliminar en la nube');
+    });
     setToastMessage('Pedido eliminado');
   };
 
@@ -502,7 +560,7 @@ export default function App() {
       .join(', ');
     const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
     const newOrder: StoreOrder = {
-      id: `WA-${Date.now().toString().slice(-6)}`,
+      id: `WA-${crypto.randomUUID().slice(0, 8)}`,
       customerName: customerName.trim() || 'Cliente WhatsApp',
       itemsSummary: summary || 'Cotización por WhatsApp',
       itemCount: Math.max(1, itemCount),
@@ -511,6 +569,7 @@ export default function App() {
       createdAt: formatRdTimestamp(new Date()),
     };
     setOrders((prev) => [newOrder, ...prev]);
+    saveOrder(newOrder);
     setToastMessage('Pedido guardado en el panel');
   };
 
@@ -554,12 +613,7 @@ export default function App() {
     setAdminOpen(false);
     setAdminToken(null);
     if (tokenToRevoke) {
-      fetch('/api/admin/logout', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${tokenToRevoke}` },
-      }).catch(() => {
-        // Ignore network errors on logout
-      });
+      supabase.auth.signOut();
     }
   };
 

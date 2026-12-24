@@ -8,9 +8,9 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   deliveryNote: 'Entrega local y envíos en toda RD.',
 };
 
-const IMG_CAMISETAS = '/src/assets/images/product_camisetas_1798076587422.jpg';
-const IMG_GORRAS = '/src/assets/images/product_gorras_1798076588314.jpg';
-const IMG_DTF = '/src/assets/images/product_dtf_1798076589478.jpg';
+import IMG_CAMISETAS from '../assets/images/product_camisetas_1798076587422.jpg';
+import IMG_GORRAS from '../assets/images/product_gorras_1798076588314.jpg';
+import IMG_DTF from '../assets/images/product_dtf_1798076589478.jpg';
 
 export const SUBLIMATION_GROUPS: SublimationGroup[] = [
   'Prendas',
