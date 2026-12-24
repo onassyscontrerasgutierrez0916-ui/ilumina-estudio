@@ -323,7 +323,7 @@ export default function App() {
             logoUrl: sanitizeLogoUrl(remote.logoUrl),
             logoHeight:
         typeof (remote.logoHeight ?? remote.logoSize) === 'number'
-          ? Math.min(60, Math.max(28, Math.round(remote.logoHeight ?? remote.logoSize)))
+          ? Math.min(60, Math.max(28, Math.round((remote.logoHeight ?? remote.logoSize)!)))
                 : DEFAULT_SETTINGS.logoHeight,
           });
         }
