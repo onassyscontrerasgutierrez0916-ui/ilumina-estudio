@@ -322,16 +322,20 @@ export default function App() {
   // Solo con sesión de administrador se publican los cambios.
   useEffect(() => {
     if (!adminToken || !remoteReady) return;
-    supabase
-      .from('site_content')
-      .upsert([
-        { key: 'products', value: products },
-        { key: 'settings', value: settings },
-        { key: 'hero', value: heroImages },
-      ])
-      .then(({ error }) => {
-        if (error) setToastMessage('No se pudieron publicar los cambios');
-      });
+    // Espera a que termine el cambio (p. ej. al deslizar el tamaño) antes de publicar.
+    const timer = window.setTimeout(() => {
+      supabase
+        .from('site_content')
+        .upsert([
+          { key: 'products', value: products },
+          { key: 'settings', value: settings },
+          { key: 'hero', value: heroImages },
+        ])
+        .then(({ error }) => {
+          if (error) setToastMessage('No se pudieron publicar los cambios');
+        });
+    }, 700);
+    return () => window.clearTimeout(timer);
   }, [adminToken, remoteReady, products, settings, heroImages]);
 
   useEffect(() => {

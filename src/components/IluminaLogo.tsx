@@ -17,8 +17,8 @@ export function IluminaLogo({ inverted = false, height }: IluminaLogoProps) {
       <img
         src={url}
         alt="Ilumina Estudio"
-        style={{ height: h }}
-        className="w-auto max-w-[150px] shrink-0 object-contain sm:max-w-[240px]"
+        style={{ height: h, maxWidth: `min(${h * 6}px, 45vw)` }}
+        className="w-auto shrink-0 object-contain"
       />
     );
   }

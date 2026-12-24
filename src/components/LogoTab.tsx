@@ -10,7 +10,7 @@ interface Props {
 
 const SIZES = [
   { label: 'Pequeño', px: 32 },
-  { label: 'Mediano', px: 42 },
+  { label: 'Mediano', px: 40 },
   { label: 'Grande', px: 56 },
 ];
 
@@ -65,7 +65,7 @@ export function LogoTab({ settings, onChange }: Props) {
         </p>
       </div>
 
-      <LogoContext.Provider value={{ url: settings.logoUrl, size: 40 }}>
+      <LogoContext.Provider value={{ url: settings.logoUrl, size }}>
         <div className="grid gap-4 sm:grid-cols-3">
           <div className={`${card} bg-white`}>
             <IluminaLogo />
