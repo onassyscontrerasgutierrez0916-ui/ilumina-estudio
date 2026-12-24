@@ -51,6 +51,7 @@ interface AdminPanelProps {
   adminAuthMode?: 'env' | 'claimed' | 'setup' | null;
   onPasswordChanged?: (newToken: string) => void;
   onClose: () => void;
+  onLogout: () => void;
   onAddProduct: (product: ProductItem) => void;
   onUpdateProduct: (product: ProductItem) => void;
   onDeleteProduct: (id: string) => void;
@@ -108,6 +109,7 @@ export function AdminPanel({
   adminAuthMode = null,
   onPasswordChanged,
   onClose,
+  onLogout,
   onAddProduct,
   onUpdateProduct,
   onDeleteProduct,
@@ -442,10 +444,18 @@ export function AdminPanel({
               <button
                 type="button"
                 onClick={onClose}
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#2A354A] bg-[#182030] px-4 text-xs font-bold text-white transition-colors hover:bg-[#232E44] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>Ver tienda</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onLogout}
                 className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#4A2027] bg-[#2C171B] px-4 text-xs font-bold text-[#F87171] transition-colors hover:bg-[#3B1E24] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">Salir</span>
+                <span className="sr-only sm:not-sr-only">Cerrar sesión</span>
               </button>
             </nav>
 

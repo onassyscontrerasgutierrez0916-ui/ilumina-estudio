@@ -307,6 +307,18 @@ export default function App() {
     });
   }, []);
 
+  // El dispositivo que ya entró con la contraseña sigue dentro al volver a abrir la web.
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!data.session) return;
+      const { data: admin } = await supabase.from('admins').select('user_id').maybeSingle();
+      if (!admin) return;
+      setAdminToken(data.session.access_token);
+      setAdminAuthMode('claimed');
+      if (window.localStorage.getItem('ilumina_admin_open')) setAdminOpen(true);
+    });
+  }, []);
+
   // Solo con sesión de administrador se publican los cambios.
   useEffect(() => {
     if (!adminToken || !remoteReady) return;
@@ -608,6 +620,7 @@ export default function App() {
 
   const handleOpenAdmin = () => {
     if (adminToken) {
+      window.localStorage.setItem('ilumina_admin_open', '1');
       setAdminOpen(true);
     } else {
       setAdminLoginOpen(true);
@@ -618,17 +631,22 @@ export default function App() {
     setAdminToken(token);
     setAdminAuthMode(mode);
     setAdminLoginOpen(false);
+    window.localStorage.setItem('ilumina_admin_open', '1');
     setAdminOpen(true);
     setToastMessage(mode === 'claimed' ? 'Acceso autorizado' : 'Bienvenido al panel');
   };
 
+  // Ver la tienda no cierra la sesión.
   const handleCloseAdmin = () => {
-    const tokenToRevoke = adminToken;
+    window.localStorage.removeItem('ilumina_admin_open');
     setAdminOpen(false);
+  };
+
+  // Cierra la sesión solo en este dispositivo.
+  const handleLogoutAdmin = () => {
+    handleCloseAdmin();
     setAdminToken(null);
-    if (tokenToRevoke) {
-      supabase.auth.signOut();
-    }
+    supabase.auth.signOut({ scope: 'local' });
   };
 
   return (
@@ -1234,6 +1252,7 @@ export default function App() {
             setToastMessage('Contraseña actualizada');
           }}
           onClose={handleCloseAdmin}
+          onLogout={handleLogoutAdmin}
           onAddProduct={handleAddProduct}
           onUpdateProduct={handleUpdateProduct}
           onDeleteProduct={handleDeleteProduct}
