@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Copy, FileText, Minus, Plus, Trash2, X } from 'lucide-react';
+import { Check, Copy, Download, FileText, Minus, Plus, Trash2, X } from 'lucide-react';
 import { WHATSAPP_NUMBER } from '../data/iluminaData';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { CartItem } from '../types';
@@ -40,29 +40,55 @@ export function CartDrawer({
     [items]
   );
 
+  const triggerDownloadPng = (dataUrl: string, fileName: string) => {
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
+  const hasDownloadableDesigns = useMemo(
+    () => items.some((item) => Boolean(item.printFileDataUrl || item.previewDataUrl)),
+    [items]
+  );
+
   const whatsappMessage = useMemo(() => {
     const header = customerName.trim()
-      ? `Hola Ilumina Estudio, soy ${customerName.trim()}. Quiero cotizar este pedido:`
-      : 'Hola Ilumina Estudio, quiero cotizar este pedido:';
+      ? `Hola Ilumina Estudio, soy ${customerName.trim()}. Quiero realizar este pedido:`
+      : 'Hola Ilumina Estudio, quiero realizar este pedido:';
 
     const lines = items.map((item, idx) => {
-      const specs = [item.option, item.colorBase ? `Prenda: ${item.colorBase}` : null]
+      const specs = [item.option, item.colorBase ? `Color base: ${item.colorBase}` : null]
         .filter(Boolean)
         .join(' · ');
       const parts = [
         `${idx + 1}. ${item.productTitle} — ${item.quantity} ${item.unitLabel} (${specs}) · Ref. RD$${(item.priceFrom * item.quantity).toLocaleString('es-DO')}`,
       ];
-      if (item.fileName) {
-        parts.push(`   Diseño: ${item.fileName}`);
-      }
-      if (item.notes) {
-        parts.push(`   Notas: ${item.notes}`);
+      if (item.designSpecs) {
+        parts.push(
+          ...item.designSpecs
+            .split('\n')
+            .map((line) => `   • ${line}`)
+        );
+      } else {
+        if (item.fileName) {
+          parts.push(`   Diseño: ${item.fileName}`);
+        }
+        if (item.notes) {
+          parts.push(`   Notas: ${item.notes}`);
+        }
       }
       return parts.join('\n');
     });
 
-    return `${header}\n\n${lines.join('\n\n')}\n\nTotal estimado desde: RD$${estimatedTotal.toLocaleString('es-DO')}\nQuedo atento a confirmación de precio final y entrega.`;
-  }, [items, customerName, estimatedTotal]);
+    const attachmentNote = hasDownloadableDesigns
+      ? '\n\n(Adjunto los archivos PNG descargados del diseño para producción.)'
+      : '';
+
+    return `${header}\n\n${lines.join('\n\n')}\n\nTotal estimado desde: RD$${estimatedTotal.toLocaleString('es-DO')}${attachmentNote}\nQuedo atento a confirmación de precio final y entrega.`;
+  }, [items, customerName, estimatedTotal, hasDownloadableDesigns]);
 
   const whatsappHref = useMemo(() => {
     const encoded = encodeURIComponent(whatsappMessage);
@@ -199,8 +225,56 @@ export function CartDrawer({
                             {item.colorBase ? ` · ${item.colorBase}` : ''}
                             {item.fileName ? ` · ${item.fileName}` : ''}
                           </p>
-                          {item.notes && (
+                          {item.notes && !item.designSpecs && (
                             <p className="mt-1.5 text-xs text-[#344054]">{item.notes}</p>
+                          )}
+
+                          {/* Designer-ready technical specification sheet */}
+                          {item.designSpecs && (
+                            <details className="mt-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-[11px] text-[#344054]">
+                              <summary className="cursor-pointer font-bold text-[#0F1623] select-none">
+                                Ficha técnica para diseñador
+                              </summary>
+                              <pre className="mt-1.5 whitespace-pre-wrap font-sans leading-relaxed text-[11px] text-[#475467]">
+                                {item.designSpecs}
+                              </pre>
+                            </details>
+                          )}
+
+                          {/* Direct PNG downloads so customer & designer have print-ready files */}
+                          {(item.printFileDataUrl || item.previewDataUrl) && (
+                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                              {item.printFileDataUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    triggerDownloadPng(
+                                      item.printFileDataUrl!,
+                                      `arte-impresion-${item.id}.png`
+                                    )
+                                  }
+                                  className="inline-flex h-7 items-center gap-1 rounded-md bg-[#D1116B] px-2.5 text-[11px] font-bold text-white hover:bg-[#B80F5E] transition-colors cursor-pointer"
+                                >
+                                  <Download className="h-3 w-3" aria-hidden="true" />
+                                  <span>Arte PNG</span>
+                                </button>
+                              )}
+                              {item.previewDataUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    triggerDownloadPng(
+                                      item.previewDataUrl!,
+                                      `vista-3d-${item.id}.png`
+                                    )
+                                  }
+                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-gray-300 bg-white px-2.5 text-[11px] font-bold text-[#0F1623] hover:bg-gray-50 transition-colors cursor-pointer"
+                                >
+                                  <Download className="h-3 w-3" aria-hidden="true" />
+                                  <span>{item.printFileDataUrl ? 'Vista 3D PNG' : 'Descargar PNG'}</span>
+                                </button>
+                              )}
+                            </div>
                           )}
 
                           <div className="mt-3 flex items-center justify-between gap-3">
@@ -277,6 +351,12 @@ export function CartDrawer({
                     RD${estimatedTotal.toLocaleString('es-DO')}
                   </span>
                 </div>
+
+                {hasDownloadableDesigns && (
+                  <p className="rounded-lg border border-[#D1116B]/20 bg-[#FCE7F1]/55 px-3 py-2 text-[11px] font-medium leading-snug text-[#7A0E42]">
+                    Descarga tu <strong>Arte PNG</strong> y <strong>Vista 3D PNG</strong> arriba y adjúntalos al enviar por WhatsApp para que el diseñador lo imprima exacto.
+                  </p>
+                )}
 
                 <a
                   href={whatsappHref}

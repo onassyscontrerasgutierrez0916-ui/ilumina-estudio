@@ -10,6 +10,9 @@ interface HeaderProps {
   products: ProductItem[];
   cartCount: number;
   siteTheme: SiteThemeId;
+  logoUrl?: string | null;
+  logoHeight?: number;
+  storeName?: string;
   onChangeTheme: (theme: SiteThemeId) => void;
   onOpenCart: () => void;
   onOpenAdmin: () => void;
@@ -22,6 +25,9 @@ export function Header({
   products,
   cartCount,
   siteTheme,
+  logoUrl = null,
+  logoHeight = 40,
+  storeName = 'Ilumina Estudio',
   onChangeTheme,
   onOpenCart,
   onOpenAdmin,
@@ -99,8 +105,13 @@ export function Header({
       }`}
     >
       <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-2 sm:gap-8 px-4 sm:px-6 lg:px-10">
-        <a href="#inicio" className="shrink-0" aria-label="Ilumina Estudio — Inicio">
-          <IluminaLogo inverted={siteTheme === 'oscuro'} />
+        <a href="#inicio" className="shrink-0" aria-label={`${storeName} — Inicio`}>
+          <IluminaLogo
+            inverted={siteTheme === 'oscuro'}
+            logoUrl={logoUrl}
+            logoHeight={logoHeight}
+            alt={storeName}
+          />
         </a>
 
         <nav
@@ -223,6 +234,12 @@ export function Header({
             </AnimatePresence>
           </div>
 
+          <a
+            href="#estudio-3d"
+            className="whitespace-nowrap shrink-0 font-bold text-[#D1116B] transition-opacity hover:opacity-75 hover:underline underline-offset-4"
+          >
+            Estudio 3D
+          </a>
           <a
             href="#personaliza"
             className="whitespace-nowrap shrink-0 transition-opacity hover:opacity-65 hover:underline underline-offset-4"
@@ -435,6 +452,13 @@ export function Header({
             </div>
           )}
 
+          <a
+            href="#estudio-3d"
+            onClick={() => setMenuOpen(false)}
+            className="flex h-12 items-center text-sm font-bold text-[#D1116B] border-b border-gray-100"
+          >
+            Estudio 3D (Tazas y termos)
+          </a>
           <a
             href="#personaliza"
             onClick={() => setMenuOpen(false)}
