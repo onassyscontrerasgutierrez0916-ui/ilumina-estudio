@@ -19,7 +19,7 @@ import { CartDrawer } from './components/CartDrawer';
 import { FolderSection } from './components/FolderSection';
 import { Header } from './components/Header';
 import { HeroShowcase } from './components/HeroShowcase';
-import { IluminaLogo } from './components/IluminaLogo';
+import { IluminaLogo, LogoContext } from './components/IluminaLogo';
 import { InlineUploadCard } from './components/InlineUploadCard';
 import { MobileBottomNav, type MobileNavTab } from './components/MobileBottomNav';
 import { MobilePreviewModal } from './components/MobilePreviewModal';
@@ -159,6 +159,8 @@ function loadSavedSettings(): StoreSettings {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return DEFAULT_SETTINGS;
     return {
+      logoUrl: typeof parsed.logoUrl === 'string' ? parsed.logoUrl : undefined,
+      logoSize: typeof parsed.logoSize === 'number' ? parsed.logoSize : undefined,
       storeName:
         typeof parsed.storeName === 'string' && parsed.storeName.trim()
           ? parsed.storeName
@@ -573,6 +575,18 @@ export default function App() {
     setToastMessage('Pedido guardado en el panel');
   };
 
+  // El logo elegido también es el icono de la pestaña.
+  useEffect(() => {
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]') ?? document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon' }));
+    const original = icon.getAttribute('href');
+    if (!settings.logoUrl) return;
+    icon.href = settings.logoUrl;
+    return () => {
+      if (original) icon.setAttribute('href', original);
+      else icon.removeAttribute('href');
+    };
+  }, [settings.logoUrl]);
+
   const handleUpdateSettings = (next: StoreSettings) => {
     setSettings(next);
     setToastMessage('Ajustes guardados');
@@ -619,6 +633,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <LogoContext.Provider value={{ url: settings.logoUrl, size: settings.logoSize }}>
       <div className="min-h-screen flex flex-col theme-canvas">
         <PointerTrail />
 
@@ -1090,7 +1105,7 @@ export default function App() {
         <footer className="bg-[#0B0D12] text-gray-300 pb-24 md:pb-0">
           <div className="mx-auto flex max-w-[1200px] flex-col gap-5 px-6 py-6 md:flex-row md:items-center md:justify-between lg:px-10">
             <a href="#inicio" aria-label="Ilumina Estudio — Volver arriba" className="w-fit">
-              <IluminaLogo inverted />
+              <IluminaLogo inverted height={40} />
             </a>
 
             <nav
@@ -1279,6 +1294,7 @@ export default function App() {
           )}
         </div>
       </div>
+      </LogoContext.Provider>
     </MotionConfig>
   );
 }

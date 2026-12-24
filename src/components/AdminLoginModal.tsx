@@ -4,6 +4,9 @@ import { Eye, EyeOff, Lock, ShieldCheck, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
+// Cuenta única del panel: el formulario solo pide la contraseña.
+const ADMIN_EMAIL = 'onassyscontrerasgutierrez0916@gmail.com';
+
 export type AdminAuthMode = 'env' | 'claimed' | 'setup';
 
 interface AdminLoginModalProps {
@@ -15,7 +18,6 @@ interface AdminLoginModalProps {
 export function AdminLoginModal({ open, onClose, onAuthenticated }: AdminLoginModalProps) {
   const [mode, setMode] = useState<AdminAuthMode | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
-  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -44,16 +46,16 @@ export function AdminLoginModal({ open, onClose, onAuthenticated }: AdminLoginMo
 
     setError(null);
 
-    if (!email || !password) {
-      setError('Escribe tu correo y contraseña.');
+    if (!password) {
+      setError('Escribe tu contraseña.');
       return;
     }
 
     setSubmitting(true);
     try {
-      const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password });
+      const { data, error: authError } = await supabase.auth.signInWithPassword({ email: ADMIN_EMAIL, password });
       if (authError || !data.session) {
-        setError('Correo o contraseña incorrectos.');
+        setError('Contraseña incorrecta.');
         return;
       }
       const { data: admin } = await supabase.from('admins').select('user_id').maybeSingle();
@@ -144,16 +146,6 @@ export function AdminLoginModal({ open, onClose, onAuthenticated }: AdminLoginMo
                     caracteres para bloquear el panel de administración.
                   </p>
                 )}
-
-                <input
-                  type="email"
-                  aria-label="Correo"
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Correo del administrador"
-                  className="w-full rounded-xl border border-[#2A354A] bg-[#182030] px-3.5 py-2.5 text-sm text-white placeholder:text-[#64748B] focus:border-[#98FF00] focus:outline-none"
-                />
 
                 <div>
                   <label

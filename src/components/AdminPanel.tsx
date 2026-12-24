@@ -1,3 +1,4 @@
+import { LogoTab } from './LogoTab';
 import { supabase } from '../lib/supabase';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -29,6 +30,7 @@ import { compressImageFile } from '../utils/imageCompress';
 type AdminTab =
   | 'productos'
   | 'portada'
+  | 'logo'
   | 'inventario'
   | 'ofertas'
   | 'pedidos'
@@ -384,6 +386,7 @@ export function AdminPanel({
   const tabs: { id: AdminTab; label: string }[] = [
     { id: 'productos', label: 'PRODUCTOS' },
     { id: 'portada', label: 'PORTADA' },
+    { id: 'logo', label: 'LOGO' },
     { id: 'inventario', label: 'INVENTARIO' },
     { id: 'ofertas', label: `OFERTAS (${offersCount})` },
     { id: 'pedidos', label: `PEDIDOS (${activeOrders.length})` },
@@ -409,8 +412,43 @@ export function AdminPanel({
             role="dialog"
             aria-modal="true"
             aria-label="Panel de administrador de Ilumina Estudio"
-            className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 space-y-5 focus:outline-none"
+            className="admin-panel mx-auto max-w-[1280px] px-3 py-6 sm:px-6 lg:px-8 space-y-5 focus:outline-none"
           >
+            {/* Navigation Pill Bar Card */}
+            <nav
+              aria-label="Secciones del panel de administrador"
+              className="sticky top-2 z-20 flex items-center justify-between gap-2 sm:gap-3 rounded-2xl border border-[#1E2636] bg-[#0F141F] p-3"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto sm:flex-wrap">
+                {tabs.map((tab) => {
+                  const active = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`h-10 rounded-xl px-4 text-xs font-extrabold tracking-[0.04em] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
+                          ? 'bg-[#98FF00] text-[#070A11]'
+                          : 'bg-[#182030] text-[#E2E8F0] hover:bg-[#232E44]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#4A2027] bg-[#2C171B] px-4 text-xs font-bold text-[#F87171] transition-colors hover:bg-[#3B1E24] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">Salir</span>
+              </button>
+            </nav>
+
             {/* Top Card: VISITAS DIARIAS */}
             <section className="rounded-2xl border border-[#1E2636] bg-[#0F141F] p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -493,41 +531,6 @@ export function AdminPanel({
                 Visitantes distintos por día (hora de RD). No cuenta tus entradas como administrador.
               </p>
             </section>
-
-            {/* Navigation Pill Bar Card */}
-            <nav
-              aria-label="Secciones del panel de administrador"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#1E2636] bg-[#0F141F] p-3"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                {tabs.map((tab) => {
-                  const active = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`h-10 rounded-xl px-4 text-xs font-extrabold tracking-[0.04em] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        active
-                          ? 'bg-[#98FF00] text-[#070A11]'
-                          : 'bg-[#182030] text-[#E2E8F0] hover:bg-[#232E44]'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#4A2027] bg-[#2C171B] px-4 text-xs font-bold text-[#F87171] transition-colors hover:bg-[#3B1E24] whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Salir</span>
-              </button>
-            </nav>
 
             {/* TAB: PRODUCTOS */}
             {activeTab === 'productos' && (
@@ -1246,6 +1249,8 @@ export function AdminPanel({
               </div>
             )}
 
+            {activeTab === 'logo' && <LogoTab settings={settings} onChange={onUpdateSettings} />}
+
             {/* TAB: PORTADA (IMÁGENES DE INICIO) */}
             {activeTab === 'portada' && (() => {
               const defaultMain = products.find((p) => p.id === 'camisetas') ?? products[0];
@@ -1483,7 +1488,7 @@ export function AdminPanel({
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    onUpdateSettings(draftSettings);
+                    onUpdateSettings({ ...draftSettings, logoUrl: settings.logoUrl, logoSize: settings.logoSize });
                     setSettingsSaved(true);
                     window.setTimeout(() => setSettingsSaved(false), 2400);
                   }}

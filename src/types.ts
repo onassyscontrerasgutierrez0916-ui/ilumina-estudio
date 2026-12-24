@@ -71,6 +71,8 @@ export interface StoreSettings {
   whatsappNumber: string;
   storeName: string;
   deliveryNote: string;
+  logoUrl?: string;
+  logoSize?: number;
 }
 
 export type DailyVisitsMap = Record<string, number>;

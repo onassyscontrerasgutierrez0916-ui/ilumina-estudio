@@ -249,3 +249,9 @@ h4,
   display: none;
 }
 
+
+/* Celulares: el panel no se desborda e iPhone no hace zoom al escribir */
+.admin-panel .grid > * { min-width: 0; }
+@media (max-width: 640px) {
+  input:not([type='checkbox']):not([type='radio']), select, textarea { font-size: 16px !important; }
+}
