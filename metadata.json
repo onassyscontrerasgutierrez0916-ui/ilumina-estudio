@@ -1,0 +1,6 @@
+{
+  "name": "Taller Norte",
+  "description": "Página web de estudio digital en español con editor en vivo para personalizar textos, paleta de color y descargar tu versión HTML.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

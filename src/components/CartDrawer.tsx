@@ -1,0 +1,335 @@
+import { useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Check, Copy, FileText, Minus, Plus, Trash2, X } from 'lucide-react';
+import { WHATSAPP_NUMBER } from '../data/iluminaData';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import type { CartItem } from '../types';
+
+interface CartDrawerProps {
+  open: boolean;
+  items: CartItem[];
+  whatsappNumber?: string;
+  onClose: () => void;
+  onUpdateQty: (id: string, delta: number) => void;
+  onRemove: (id: string) => void;
+  onClear: () => void;
+  onAddNew: () => void;
+  onRecordOrder?: (customerName: string, items: CartItem[], total: number) => void;
+}
+
+export function CartDrawer({
+  open,
+  items,
+  whatsappNumber,
+  onClose,
+  onUpdateQty,
+  onRemove,
+  onClear,
+  onAddNew,
+  onRecordOrder,
+}: CartDrawerProps) {
+  const [customerName, setCustomerName] = useState('');
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const previewRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useFocusTrap(open, drawerRef, onClose);
+
+  const estimatedTotal = useMemo(
+    () => items.reduce((sum, item) => sum + item.priceFrom * item.quantity, 0),
+    [items]
+  );
+
+  const whatsappMessage = useMemo(() => {
+    const header = customerName.trim()
+      ? `Hola Ilumina Estudio, soy ${customerName.trim()}. Quiero cotizar este pedido:`
+      : 'Hola Ilumina Estudio, quiero cotizar este pedido:';
+
+    const lines = items.map((item, idx) => {
+      const specs = [item.option, item.colorBase ? `Prenda: ${item.colorBase}` : null]
+        .filter(Boolean)
+        .join(' · ');
+      const parts = [
+        `${idx + 1}. ${item.productTitle} — ${item.quantity} ${item.unitLabel} (${specs}) · Ref. RD$${(item.priceFrom * item.quantity).toLocaleString('es-DO')}`,
+      ];
+      if (item.fileName) {
+        parts.push(`   Diseño: ${item.fileName}`);
+      }
+      if (item.notes) {
+        parts.push(`   Notas: ${item.notes}`);
+      }
+      return parts.join('\n');
+    });
+
+    return `${header}\n\n${lines.join('\n\n')}\n\nTotal estimado desde: RD$${estimatedTotal.toLocaleString('es-DO')}\nQuedo atento a confirmación de precio final y entrega.`;
+  }, [items, customerName, estimatedTotal]);
+
+  const whatsappHref = useMemo(() => {
+    const encoded = encodeURIComponent(whatsappMessage);
+    const digits = (whatsappNumber ?? WHATSAPP_NUMBER).replace(/[^\d]/g, '');
+    return digits
+      ? `https://wa.me/${digits}?text=${encoded}`
+      : `https://wa.me/?text=${encoded}`;
+  }, [whatsappMessage, whatsappNumber]);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(whatsappMessage);
+      setCopyState('copied');
+      window.setTimeout(() => setCopyState('idle'), 2400);
+    } catch {
+      if (previewRef.current) {
+        previewRef.current.select();
+      }
+      setCopyState('error');
+      window.setTimeout(() => setCopyState('idle'), 3000);
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="cart-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
+          className="fixed inset-0 z-50 flex justify-end bg-[#0F1623]/45 backdrop-blur-[1px]"
+          onClick={onClose}
+        >
+          <motion.aside
+            ref={drawerRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cart-drawer-title"
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }}
+            className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl border-l border-gray-200 focus:outline-none"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+              <div>
+                <h2
+                  id="cart-drawer-title"
+                  className="font-display text-lg font-bold text-[#0F1623]"
+                >
+                  Tu pedido
+                </h2>
+                <p className="text-xs text-[#475467]">
+                  {items.length === 0
+                    ? 'Aún no has agregado productos'
+                    : `${items.length} ${items.length === 1 ? 'producto listo' : 'productos listos'} para cotizar`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar carrito"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-[#0F1623] transition-colors cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-6 py-5">
+              {items.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center text-center py-12">
+                  <div className="mb-5 flex items-center gap-2" aria-hidden="true">
+                    <span className="h-5 w-5 rounded-full bg-[#00A8C8]" />
+                    <span className="h-5 w-5 rounded-full bg-[#EE3B88]" />
+                    <span className="h-5 w-5 rounded-full bg-[#FFD13B]" />
+                  </div>
+                  <p className="font-display text-lg font-bold text-[#0F1623]">
+                    El carrito está vacío
+                  </p>
+                  <p className="mt-1.5 max-w-[26ch] text-sm text-[#475467]">
+                    Elige un producto y sube tu diseño para armar el pedido en segundos.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onAddNew}
+                    className="mt-6 inline-flex h-11 items-center justify-center rounded-md bg-[#C91E6A] px-5 text-sm font-semibold text-white hover:bg-[#A91657] transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    Subir mi diseño
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {items.map((item) => (
+                    <article
+                      key={item.id}
+                      className="rounded-xl border border-gray-200 bg-[#FAFAFB] p-4"
+                    >
+                      <div className="flex items-start gap-3">
+                        {item.previewDataUrl ? (
+                          <img
+                            src={item.previewDataUrl}
+                            alt={item.fileName || item.productTitle}
+                            className="h-14 w-14 rounded-lg border border-gray-200 bg-white object-contain shrink-0"
+                          />
+                        ) : (
+                          <div
+                            className="flex h-14 w-14 items-center justify-center rounded-lg shrink-0 text-[#0F1623]"
+                            style={{ backgroundColor: item.colorHex }}
+                          >
+                            <FileText className="h-5 w-5" aria-hidden="true" />
+                          </div>
+                        )}
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="text-sm font-semibold text-[#0F1623] leading-snug">
+                              {item.productTitle}
+                            </h3>
+                            <button
+                              type="button"
+                              onClick={() => onRemove(item.id)}
+                              aria-label={`Eliminar ${item.productTitle}`}
+                              className="rounded p-1.5 text-gray-400 hover:bg-gray-200/70 hover:text-gray-800 cursor-pointer"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                          <p className="mt-0.5 text-xs text-[#475467]">
+                            {item.option}
+                            {item.colorBase ? ` · ${item.colorBase}` : ''}
+                            {item.fileName ? ` · ${item.fileName}` : ''}
+                          </p>
+                          {item.notes && (
+                            <p className="mt-1.5 text-xs text-[#344054]">{item.notes}</p>
+                          )}
+
+                          <div className="mt-3 flex items-center justify-between gap-3">
+                            <div className="inline-flex items-center rounded-lg border border-gray-300 bg-white">
+                              <button
+                                type="button"
+                                onClick={() => onUpdateQty(item.id, -1)}
+                                disabled={item.quantity <= 1}
+                                aria-label="Reducir cantidad"
+                                className="inline-flex h-8 w-8 items-center justify-center text-gray-600 hover:text-[#0F1623] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                              >
+                                <Minus className="h-3.5 w-3.5" />
+                              </button>
+                              <span className="px-2.5 text-xs font-semibold tabular-nums text-[#0F1623]">
+                                {item.quantity} {item.unitLabel}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => onUpdateQty(item.id, 1)}
+                                aria-label="Aumentar cantidad"
+                                className="inline-flex h-8 w-8 items-center justify-center text-gray-600 hover:text-[#0F1623] cursor-pointer"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+
+                  <div className="pt-2">
+                    <label
+                      htmlFor="cart-customer-name"
+                      className="block text-xs font-medium text-[#344054]"
+                    >
+                      Tu nombre (opcional para el mensaje)
+                    </label>
+                    <input
+                      id="cart-customer-name"
+                      type="text"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="Ej. Carlos Pérez"
+                      className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-[#0F1623] placeholder:text-gray-400 focus:border-[#007A94] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="whatsapp-preview"
+                      className="block text-xs font-medium text-[#344054] mb-1.5"
+                    >
+                      Resumen listo para WhatsApp
+                    </label>
+                    <textarea
+                      ref={previewRef}
+                      id="whatsapp-preview"
+                      readOnly
+                      rows={5}
+                      value={whatsappMessage}
+                      className="w-full resize-none rounded-lg border border-gray-200 bg-gray-50 p-3 font-sans text-xs leading-relaxed text-[#344054] focus:border-[#007A94] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {items.length > 0 && (
+              <div className="border-t border-gray-200 bg-[#FAFAFB] px-6 py-4 space-y-2.5">
+                <div className="flex items-baseline justify-between text-sm pb-1">
+                  <span className="text-[#475467]">Estimado desde</span>
+                  <span className="font-display text-lg font-extrabold tabular-nums text-[#0B0D12]">
+                    RD${estimatedTotal.toLocaleString('es-DO')}
+                  </span>
+                </div>
+
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    if (onRecordOrder && items.length > 0) {
+                      onRecordOrder(customerName.trim() || 'Cliente web', items, estimatedTotal);
+                    }
+                  }}
+                  className="flex h-11 w-full items-center justify-center rounded-full bg-[#16A34A] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#15803D] whitespace-nowrap"
+                >
+                  Enviar por WhatsApp
+                </a>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    className="flex h-9 flex-1 items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-[#0F1623] hover:bg-gray-50 whitespace-nowrap cursor-pointer"
+                  >
+                    {copyState === 'copied' ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[#007A94]" aria-hidden="true" />
+                        <span>Mensaje copiado</span>
+                      </>
+                    ) : copyState === 'error' ? (
+                      <span>Texto seleccionado para copiar</span>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Copiar pedido</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onClear}
+                    className="h-9 rounded-md border border-gray-200 bg-white px-3 text-xs font-medium text-gray-600 hover:bg-gray-50 hover:text-[#0F1623] whitespace-nowrap cursor-pointer"
+                  >
+                    Vaciar
+                  </button>
+                </div>
+
+                <p className="text-center text-[11px] text-[#475467]">
+                  Revisamos tu archivo y te confirmamos prueba digital y precio antes de imprimir.
+                </p>
+              </div>
+            )}
+          </motion.aside>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

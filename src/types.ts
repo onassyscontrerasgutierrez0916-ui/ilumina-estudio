@@ -1,0 +1,83 @@
+export type SublimationGroup = 'Prendas' | 'Tazas y hogar' | 'Accesorios';
+
+export type ProductId = string;
+
+export interface ProductItem {
+  id: ProductId;
+  badge: string;
+  title: string;
+  description: string;
+  priceFrom: number;
+  priceLabel: string;
+  offerPrice?: number | null;
+  stock: number;
+  colorHex: string;
+  image: string;
+  imageAlt: string;
+  optionLabel: string;
+  options: string[];
+  colorBaseOptions?: string[];
+  quickQuantities: number[];
+  unitLabel: string;
+  shortUnit: string;
+  minQty: number;
+  helperNote: string;
+  sublimationGroup?: SublimationGroup;
+  featured?: boolean;
+}
+
+export interface OrderStep {
+  number: string;
+  title: string;
+  description: string;
+}
+
+export interface PreloadedDesign {
+  fileName: string;
+  fileType: string;
+  fileSizeLabel: string;
+  previewDataUrl: string | null;
+}
+
+export interface CartItem {
+  id: string;
+  productId: ProductId;
+  productTitle: string;
+  priceFrom: number;
+  option: string;
+  colorBase: string | null;
+  quantity: number;
+  unitLabel: string;
+  colorHex: string;
+  fileName: string | null;
+  fileType: string | null;
+  previewDataUrl: string | null;
+  notes: string;
+}
+
+export type OrderStatus = 'pendiente' | 'en_proceso' | 'completado';
+
+export interface StoreOrder {
+  id: string;
+  createdAt: string;
+  customerName: string;
+  itemsSummary: string;
+  itemCount: number;
+  totalEstimate: number;
+  status: OrderStatus;
+}
+
+export interface StoreSettings {
+  whatsappNumber: string;
+  storeName: string;
+  deliveryNote: string;
+}
+
+export type DailyVisitsMap = Record<string, number>;
+
+export interface HeroImagesConfig {
+  main: string | null;
+  left: string | null;
+  right: string | null;
+}
+
