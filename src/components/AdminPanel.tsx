@@ -34,7 +34,8 @@ import {
   matchCatalogProduct,
   resolveOrderProductsForLegacy,
 } from '../utils/designerPdf';
-import { compressImageFile, compressLogoFile, sanitizeLogoUrl } from '../utils/imageCompress';
+import { compressLogoFile, sanitizeLogoUrl } from '../utils/imageCompress';
+import { uploadPhoto } from '../lib/photos';
 import { IluminaLogo } from './IluminaLogo';
 
 type AdminTab =
@@ -334,10 +335,10 @@ export function AdminPanel({
     setUploadingImage(true);
     setFormError(null);
     try {
-      const compressed = await compressImageFile(file);
+      const compressed = await uploadPhoto(file);
       setImageDataUrl(compressed);
-    } catch {
-      setFormError('No se pudo procesar la imagen. Prueba con otra.');
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'No se pudo procesar la imagen. Prueba con otra.');
     } finally {
       setUploadingImage(false);
     }
@@ -450,7 +451,7 @@ export function AdminPanel({
     setHeroError(null);
     setUploadingHeroSlot(slot);
     try {
-      const compressed = await compressImageFile(file);
+      const compressed = await uploadPhoto(file);
       onUpdateHeroImages({ ...heroImages, [slot]: compressed });
     } catch (error) {
       setHeroError(
