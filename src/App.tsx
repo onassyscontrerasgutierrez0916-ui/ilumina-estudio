@@ -938,7 +938,7 @@ export default function App() {
             id="inicio"
             className="hidden md:block theme-surface pt-10 pb-14 lg:pt-14 lg:pb-16 overflow-hidden"
           >
-            <div className="mx-auto max-w-[1200px] px-6 lg:px-10">
+            <div className="mx-auto max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] px-6 lg:px-10">
               <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-8">
                 <div className="lg:col-span-5">
                   <motion.p
@@ -958,7 +958,7 @@ export default function App() {
 
                   <h1
                     className="mt-4 font-display font-extrabold tracking-[-0.035em] theme-text leading-[0.98]"
-                    style={{ fontSize: 'clamp(2.85rem, 5.2vw, 4.45rem)' }}
+                    style={{ fontSize: 'clamp(2.85rem, 5.2vw, 6.25rem)' }}
                   >
                     <span className="block overflow-hidden">
                       <motion.span
@@ -1053,7 +1053,7 @@ export default function App() {
             aria-label="Ventajas de Ilumina Estudio"
             className="hidden md:block theme-trust-bar text-white pb-16 sm:pb-20"
           >
-            <div className="mx-auto max-w-[1200px] px-6 pt-5 pb-4 lg:px-10">
+            <div className="mx-auto max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] px-6 pt-5 pb-4 lg:px-10">
               <div className="grid grid-cols-2 gap-y-3 sm:grid-cols-4 sm:divide-x sm:divide-white/20">
                 {TRUST_ITEMS.map((item, idx) => {
                   const Icon = TRUST_ICONS[item.id];
@@ -1137,7 +1137,7 @@ export default function App() {
             zIndexClass="z-30"
           >
             <section className="pt-12 pb-24 lg:pt-14 lg:pb-28">
-              <div className="mx-auto max-w-[1200px] px-6 lg:px-10">
+              <div className="mx-auto max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] px-6 lg:px-10">
                 <div className="grid gap-6 lg:grid-cols-12 items-stretch">
                   <motion.div
                     initial={{ opacity: 0, x: -20, y: 14 }}
@@ -1259,7 +1259,7 @@ export default function App() {
                 <path d="M110 108L76 166H144L110 108Z" fill="currentColor" />
               </motion.svg>
 
-              <div className="relative z-10 mx-auto max-w-[1200px] px-6 py-12 lg:px-10 lg:py-16">
+              <div className="relative z-10 mx-auto max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] px-6 py-12 lg:px-10 lg:py-16">
                 <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
                   <div className="lg:pl-16">
                     <span className="inline-block rounded-full bg-[#FFD13B] px-3 py-1 text-[11px] font-extrabold tracking-[0.04em] uppercase text-[#0B0D12]">
@@ -1298,7 +1298,7 @@ export default function App() {
 
         {/* Bottom footer bar (extra bottom padding on mobile so floating dock never overlaps) */}
         <footer className="bg-[#0B0D12] text-gray-300 pb-24 md:pb-0">
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-5 px-6 py-6 md:flex-row md:items-center md:justify-between lg:px-10">
+          <div className="mx-auto flex max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] flex-col gap-5 px-6 py-6 md:flex-row md:items-center md:justify-between lg:px-10">
             <a href="#inicio" aria-label={`${settings.storeName} — Volver arriba`} className="w-fit">
               <IluminaLogo
                 inverted

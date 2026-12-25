@@ -491,7 +491,7 @@ export function AdminPanel({
             role="dialog"
             aria-modal="true"
             aria-label="Panel de administrador de Ilumina Estudio"
-            className="admin-panel mx-auto max-w-[1280px] px-3 py-6 sm:px-6 lg:px-8 space-y-5 focus:outline-none"
+            className="admin-panel mx-auto max-w-[1280px] 2xl:max-w-[1720px] px-3 py-6 sm:px-6 lg:px-8 space-y-5 focus:outline-none"
           >
             {/* Navigation Pill Bar Card */}
             <nav

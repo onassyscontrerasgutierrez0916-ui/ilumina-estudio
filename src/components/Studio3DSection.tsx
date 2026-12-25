@@ -358,7 +358,7 @@ export function Studio3DSection({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] px-4 sm:px-6 lg:px-10">
         {/* Heading */}
         <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -395,7 +395,7 @@ export function Studio3DSection({
           {/* LEFT: Transparent 3D product floating directly on page surface */}
           <div className="lg:col-span-7 lg:sticky lg:top-24">
             <div
-              className={`relative h-[380px] sm:h-[500px] w-full rounded-[28px] transition-colors ${
+              className={`relative h-[380px] sm:h-[500px] 2xl:h-[min(720px,74vh)] w-full rounded-[28px] transition-colors ${
                 isDragOver ? 'border-2 border-dashed border-[#D1116B] bg-[#D1116B]/8' : ''
               }`}
             >

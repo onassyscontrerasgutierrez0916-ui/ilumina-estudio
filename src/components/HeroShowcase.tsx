@@ -91,7 +91,7 @@ export function HeroShowcase({
     <div
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative mx-auto w-full max-w-[540px] aspect-[540/430] select-none"
+      className="relative mx-auto w-full max-w-[540px] 2xl:max-w-[780px] min-[2200px]:max-w-[920px] aspect-[540/430] select-none"
     >
       {/* Background CMY vibrant ink circles with gentle breathing drift */}
       <motion.div

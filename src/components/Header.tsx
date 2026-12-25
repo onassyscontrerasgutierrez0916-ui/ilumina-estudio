@@ -104,7 +104,7 @@ export function Header({
         scrolled ? 'backdrop-blur-md shadow-[0_6px_24px_-18px_rgba(11,13,18,0.22)]' : ''
       }`}
     >
-      <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-2 sm:gap-8 px-4 sm:px-6 lg:px-10">
+      <div className="mx-auto flex h-[72px] max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] items-center justify-between gap-2 sm:gap-8 px-4 sm:px-6 lg:px-10">
         <a href="#inicio" className="shrink-0" aria-label={`${storeName} — Inicio`}>
           <IluminaLogo
             inverted={siteTheme === 'oscuro'}

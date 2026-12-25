@@ -158,7 +158,7 @@ export function ProductCatalogSection({
 
   return (
     <section className="pt-10 pb-20 sm:pt-12 lg:pt-14 lg:pb-28">
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] px-4 sm:px-6 lg:px-10">
         {/* Heading + intro */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -390,7 +390,7 @@ export function ProductCatalogSection({
         ) : (
           <motion.div
             layout
-            className="mt-4 sm:mt-5 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3"
+            className="mt-4 sm:mt-5 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 2xl:has-[>:nth-child(4)]:grid-cols-4 min-[2200px]:has-[>:nth-child(5)]:grid-cols-5"
           >
             <AnimatePresence mode="popLayout">
               {visibleProducts.map((product, idx) => {
