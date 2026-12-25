@@ -11,6 +11,8 @@ export interface SublimationDrawOptions {
 
 export const WRAP_CANVAS_WIDTH = 2048;
 export const WRAP_CANVAS_HEIGHT = 1024;
+export const CASE_CANVAS_WIDTH = 1024;
+export const CASE_CANVAS_HEIGHT = 1620;
 
 function isDarkColor(hex: string): boolean {
   const clean = hex.replace('#', '');
@@ -23,8 +25,8 @@ function isDarkColor(hex: string): boolean {
 }
 
 /**
- * Draws the high-resolution sublimation artwork wrap texture onto a 2048×1024 canvas.
- * Center (u = 0.5, x = 1024) maps directly to +Z facing the front camera.
+ * Draws the high-resolution sublimation artwork wrap texture onto a 2048×1024 canvas
+ * (or 1024×2048 vertical portrait canvas for the iPhone case).
  */
 export function drawSublimationCanvas(
   canvas: HTMLCanvasElement,
@@ -37,8 +39,9 @@ export function drawSublimationCanvas(
 
   const W = canvas.width / scale;
   const H = canvas.height / scale;
+  const isCase = options.vesselId === 'funda_iphone';
 
-  // 1. Clear to transparent so unprinted areas reveal the true PBR porcelain/steel body seamlessly
+  // 1. Clear to transparent so unprinted areas reveal the true PBR porcelain/steel/insert body seamlessly
   ctx.save();
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.imageSmoothingQuality = 'high';
@@ -69,10 +72,10 @@ export function drawSublimationCanvas(
         }
       } else {
         if (imgRatio > canvasRatio) {
-          drawW = W * 0.86;
+          drawW = W * 0.9;
           drawH = drawW / imgRatio;
         } else {
-          drawH = H * 0.86;
+          drawH = H * 0.9;
           drawW = drawH * imgRatio;
         }
       }
@@ -81,8 +84,8 @@ export function drawSublimationCanvas(
       const cy = H * 0.5 + offsetY * (H * 0.45);
       const rad = (rotation * Math.PI) / 180;
 
-      // Wrap seamlessly horizontally across 360° tumblers and full-wrap mug sleeves
-      const drawOffsets = [-W, 0, W];
+      // Wrap horizontally on cylindrical mugs/tumblers; draw single crisp portrait on phone case
+      const drawOffsets = isCase ? [0] : [-W, 0, W];
 
       for (const shift of drawOffsets) {
         ctx.save();
@@ -98,19 +101,21 @@ export function drawSublimationCanvas(
   }
 
   // 3. Optional Custom Text Overlay
-  // For mugs (handle at +X), front face (+Z) sits near u = 0.75; tumblers face +Z at u = 0.5
+  // For mugs (handle at +X), front face (+Z) sits near u = 0.75; tumblers & case center at u = 0.5
   const trimmedText = options.textOverlay.text.trim();
   if (trimmedText.length > 0) {
     const isMug = options.vesselId === 'taza' || options.vesselId === 'taza_conica';
-    const fontSize = Math.round(92 * Math.max(0.5, Math.min(1.8, options.textOverlay.size)));
+    const baseFont = isCase ? 104 : 92;
+    const fontSize = Math.round(baseFont * Math.max(0.5, Math.min(1.8, options.textOverlay.size)));
     ctx.save();
     ctx.font = `800 ${fontSize}px "Bricolage Grotesque", "DM Sans", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
     const baseTx = isMug ? W * 0.75 : W * 0.5;
-    const tx = baseTx + options.photoTransform.offsetX * (W * 0.25);
-    const ty = H * 0.5 + options.textOverlay.offsetY * H;
+    const baseTy = isCase ? H * 0.52 : H * 0.5;
+    const tx = baseTx + options.photoTransform.offsetX * (W * (isCase ? 0.35 : 0.25));
+    const ty = baseTy + options.textOverlay.offsetY * H * 0.65;
 
     ctx.shadowColor = isDarkColor(options.textOverlay.color)
       ? 'rgba(255,255,255,0.45)'
@@ -119,7 +124,7 @@ export function drawSublimationCanvas(
     ctx.shadowOffsetY = 2 * scale;
 
     ctx.fillStyle = options.textOverlay.color;
-    ctx.fillText(trimmedText, tx, ty, W * 0.5);
+    ctx.fillText(trimmedText, tx, ty, W * (isCase ? 0.82 : 0.5));
     ctx.restore();
   }
 
@@ -133,6 +138,71 @@ function drawDefaultStudioArtwork(
   vesselId: VesselId,
   isDark: boolean
 ): void {
+  if (vesselId === 'funda_iphone') {
+    const cx = W * 0.5;
+    const cy = H * 0.52; // Centered cleanly in the printable back panel below the camera bar
+
+    // Soft sweeping diagonal CMY sublimation accent behind emblem
+    const grad = ctx.createLinearGradient(0, H * 0.14, W, H * 0.9);
+    grad.addColorStop(0, '#00A8C8');
+    grad.addColorStop(0.5, '#D1116B');
+    grad.addColorStop(1, '#FFD13B');
+
+    ctx.save();
+    ctx.globalAlpha = isDark ? 0.28 : 0.16;
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.36);
+    ctx.bezierCurveTo(W * 0.3, H * 0.24, W * 0.72, H * 0.5, W, H * 0.32);
+    ctx.lineTo(W, H * 0.7);
+    ctx.bezierCurveTo(W * 0.72, H * 0.84, W * 0.28, H * 0.58, 0, H * 0.74);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    const rings = [
+      { x: cx - 220, y: cy - 185, r: 90, color: '#00A8C8', alpha: isDark ? 0.3 : 0.18 },
+      { x: cx + 230, y: cy + 210, r: 112, color: '#D1116B', alpha: isDark ? 0.3 : 0.18 },
+      { x: cx + 190, y: cy - 220, r: 60, color: '#FFD13B', alpha: isDark ? 0.45 : 0.3 },
+    ];
+    for (const ring of rings) {
+      ctx.save();
+      ctx.globalAlpha = ring.alpha;
+      ctx.fillStyle = ring.color;
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const frameW = 720;
+    const frameH = 380;
+    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(11,13,18,0.14)';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(cx - frameW / 2, cy - frameH / 2, frameW, frameH);
+
+    ctx.fillStyle = '#00A8C8';
+    ctx.fillRect(cx - 84, cy - 118, 54, 14);
+    ctx.fillStyle = '#D1116B';
+    ctx.fillRect(cx - 27, cy - 118, 54, 14);
+    ctx.fillStyle = '#FFD13B';
+    ctx.fillRect(cx + 30, cy - 118, 54, 14);
+
+    ctx.fillStyle = isDark ? '#FFFFFF' : '#0B0D12';
+    ctx.font = '800 84px "Bricolage Grotesque", "DM Sans", sans-serif';
+    ctx.fillText('TU FOTO AQUÍ', cx, cy - 10);
+
+    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.78)' : '#475467';
+    ctx.font = '600 34px "DM Sans", sans-serif';
+    ctx.fillText('18 PRO MAX · ILUMINA', cx, cy + 92);
+    ctx.restore();
+    return;
+  }
+
   const cy = H * 0.5;
   const isMug = vesselId === 'taza' || vesselId === 'taza_conica';
 

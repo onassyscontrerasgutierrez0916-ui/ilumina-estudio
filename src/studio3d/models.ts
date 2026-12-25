@@ -547,7 +547,7 @@ export function buildVesselAssembly(params: BuildVesselParams): VesselAssembly {
     const wrapMesh = new THREE.Mesh(wrapGeo, wrapMaterial);
     wrapMesh.receiveShadow = true;
     group.add(wrapMesh);
-  } else {
+  } else if (vesselId === 'taza_conica') {
     // --- 4. TAZA CÓNICA LATTE 12 OZ — Seamless thick-walled porcelain ---
     const outerPts = [
       new THREE.Vector2(0.0, 0.045),
@@ -630,6 +630,431 @@ export function buildVesselAssembly(params: BuildVesselParams): VesselAssembly {
     group.add(wrapMesh);
 
     group.position.x = -0.18;
+  } else {
+    // --- 5. COVER IPHONE 18 PRO MAX SUBLIMABLE ---
+    // Matches the full-width horizontal camera-bar cutout case (bottom-right of reference photo)
+    const caseW = 1.28;
+    const caseH = 2.66;
+    const caseHalfW = caseW / 2;
+    const caseHalfD = 0.084;
+    const outerR = 0.215;
+
+    const makeRoundedRectShape = (
+      x0: number,
+      y0: number,
+      w: number,
+      h: number,
+      r: number
+    ): THREE.Shape => {
+      const s = new THREE.Shape();
+      s.moveTo(x0 + r, y0);
+      s.lineTo(x0 + w - r, y0);
+      s.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + r);
+      s.lineTo(x0 + w, y0 + h - r);
+      s.quadraticCurveTo(x0 + w, y0 + h, x0 + w - r, y0 + h);
+      s.lineTo(x0 + r, y0 + h);
+      s.quadraticCurveTo(x0, y0 + h, x0, y0 + h - r);
+      s.lineTo(x0, y0 + r);
+      s.quadraticCurveTo(x0, y0, x0 + r, y0);
+      return s;
+    };
+
+    const makeRoundedRectPath = (
+      x0: number,
+      y0: number,
+      w: number,
+      h: number,
+      r: number
+    ): THREE.Path => {
+      const p = new THREE.Path();
+      p.moveTo(x0 + r, y0);
+      p.lineTo(x0 + w - r, y0);
+      p.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + r);
+      p.lineTo(x0 + w, y0 + h - r);
+      p.quadraticCurveTo(x0 + w, y0 + h, x0 + w - r, y0 + h);
+      p.lineTo(x0 + r, y0 + h);
+      p.quadraticCurveTo(x0, y0 + h, x0, y0 + h - r);
+      p.lineTo(x0, y0 + r);
+      p.quadraticCurveTo(x0, y0, x0 + r, y0);
+      return p;
+    };
+
+    // Full-width Pro Max horizontal camera bar cutout geometry (reference: FOR IP17 PRO MAX)
+    const camX0 = -0.545;
+    const camW = 1.09;
+    const camY0 = 1.955;
+    const camH = 0.57;
+    const camR = 0.16;
+
+    // 1. Slim rubberized TPU outer bumper (tinted by accentColor, default #14171D)
+    const tpuMat = trackMat(accentMaterial.clone());
+    tpuMat.roughness = 0.62;
+    tpuMat.metalness = 0.05;
+    tpuMat.clearcoat = 0.18;
+    tpuMat.clearcoatRoughness = 0.36;
+
+    const outerShape = makeRoundedRectShape(-caseHalfW, 0.016, caseW, caseH - 0.032, outerR);
+    const bumperGeo = trackGeo(
+      new THREE.ExtrudeGeometry(outerShape, {
+        depth: caseHalfD * 2 - 0.032,
+        bevelEnabled: true,
+        bevelThickness: 0.016,
+        bevelSize: 0.016,
+        bevelSegments: 6,
+        curveSegments: 28,
+      })
+    );
+    bumperGeo.translate(0, 0, -(caseHalfD - 0.016));
+    const bumperMesh = new THREE.Mesh(bumperGeo, tpuMat);
+    bumperMesh.castShadow = true;
+    bumperMesh.receiveShadow = true;
+    group.add(bumperMesh);
+
+    // Keep live accent color changes updating the bumper material
+    group.userData.caseBumperMat = tpuMat;
+
+    // Solid protective bezel framing the full-width camera bar cutout
+    const rimPad = 0.028;
+    const camFrameShape = makeRoundedRectShape(
+      camX0 - rimPad,
+      camY0 - rimPad,
+      camW + rimPad * 2,
+      camH + rimPad * 2,
+      camR + rimPad
+    );
+    camFrameShape.holes.push(
+      makeRoundedRectPath(
+        camX0 + 0.008,
+        camY0 + 0.008,
+        camW - 0.016,
+        camH - 0.016,
+        camR - 0.008
+      )
+    );
+    const camFrameGeo = trackGeo(
+      new THREE.ExtrudeGeometry(camFrameShape, {
+        depth: 0.04,
+        bevelEnabled: true,
+        bevelThickness: 0.01,
+        bevelSize: 0.008,
+        bevelSegments: 5,
+        curveSegments: 24,
+      })
+    );
+    const camRimMat = trackMat(tpuMat.clone());
+    camRimMat.roughness = 0.34;
+    camRimMat.clearcoat = 0.55;
+    camRimMat.clearcoatRoughness = 0.16;
+    const camFrame = new THREE.Mesh(camFrameGeo, camRimMat);
+    camFrame.position.z = caseHalfD - 0.004;
+    camFrame.castShadow = true;
+    camFrame.receiveShadow = true;
+    group.userData.caseRimMat = camRimMat;
+    group.add(camFrame);
+
+    // 2. Anodized Satin Titanium Full-Width Camera Plateau inside bezel
+    const plateauMat = trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#3E4450'),
+        metalness: 0.78,
+        roughness: 0.3,
+        roughnessMap: brushedGrain,
+        clearcoat: 0.42,
+        clearcoatRoughness: 0.18,
+        envMapIntensity: 1.4,
+      })
+    );
+    const plateauShape = makeRoundedRectShape(
+      camX0 + 0.004,
+      camY0 + 0.004,
+      camW - 0.008,
+      camH - 0.008,
+      camR - 0.006
+    );
+    const plateauGeo = trackGeo(
+      new THREE.ExtrudeGeometry(plateauShape, {
+        depth: 0.026,
+        bevelEnabled: true,
+        bevelThickness: 0.006,
+        bevelSize: 0.004,
+        bevelSegments: 4,
+        curveSegments: 24,
+      })
+    );
+    const plateauMesh = new THREE.Mesh(plateauGeo, plateauMat);
+    plateauMesh.position.z = caseHalfD - 0.006;
+    plateauMesh.receiveShadow = true;
+    group.add(plateauMesh);
+
+    // 3. Flagship Triple-Lens Pro Camera Cluster (left side of full-width bar)
+    const lensBezelMat = trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#191D26'),
+        metalness: 0.92,
+        roughness: 0.18,
+        envMapIntensity: 1.65,
+      })
+    );
+    const lensBarrelMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#07090C'),
+        roughness: 0.88,
+        metalness: 0.12,
+      })
+    );
+    const lensGlassMat = trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#14233F'),
+        metalness: 0.22,
+        roughness: 0.025,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.015,
+        iridescence: 0.65,
+        iridescenceIOR: 1.5,
+        envMapIntensity: 2.1,
+      })
+    );
+    const catchlightMat = trackMat(
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#CFE2FF'),
+      })
+    );
+    const catchlightSecMat = trackMat(
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#77B9A8'),
+      })
+    );
+
+    const lensPositions: Array<[number, number, number]> = [
+      [-0.365, 2.362, 0.112], // Top-left: Main 48MP Wide
+      [-0.365, 2.112, 0.112], // Bottom-left: Ultra-Wide
+      [-0.128, 2.237, 0.115], // Center-right of cluster: Periscope Telephoto
+    ];
+
+    for (const [lx, ly, rOuter] of lensPositions) {
+      const collarGeo = trackGeo(
+        new THREE.CylinderGeometry(rOuter, rOuter + 0.008, 0.048, 52)
+      );
+      collarGeo.rotateX(Math.PI / 2);
+      const collar = new THREE.Mesh(collarGeo, lensBezelMat);
+      collar.position.set(lx, ly, caseHalfD + 0.022);
+      collar.castShadow = true;
+      group.add(collar);
+
+      const chamferGeo = trackGeo(new THREE.TorusGeometry(rOuter - 0.012, 0.011, 16, 52));
+      const chamfer = new THREE.Mesh(chamferGeo, metalMaterial);
+      chamfer.position.set(lx, ly, caseHalfD + 0.046);
+      group.add(chamfer);
+
+      const barrelGeo = trackGeo(
+        new THREE.CylinderGeometry(rOuter - 0.024, rOuter - 0.024, 0.022, 44)
+      );
+      barrelGeo.rotateX(Math.PI / 2);
+      const barrel = new THREE.Mesh(barrelGeo, lensBarrelMat);
+      barrel.position.set(lx, ly, caseHalfD + 0.039);
+      group.add(barrel);
+
+      // Multi-coated sapphire optical lens element
+      const glassGeo = trackGeo(
+        new THREE.CylinderGeometry(rOuter - 0.042, rOuter - 0.042, 0.008, 44)
+      );
+      glassGeo.rotateX(Math.PI / 2);
+      const glass = new THREE.Mesh(glassGeo, lensGlassMat);
+      glass.position.set(lx, ly, caseHalfD + 0.047);
+      group.add(glass);
+
+      // Dark inner optical aperture iris
+      const irisGeo = trackGeo(new THREE.CircleGeometry(rOuter * 0.3, 28));
+      const iris = new THREE.Mesh(irisGeo, lensBarrelMat);
+      iris.position.set(lx, ly, caseHalfD + 0.052);
+      group.add(iris);
+
+      // Crisp primary blue-white & tiny secondary emerald optical reflections
+      const specGeo = trackGeo(new THREE.CircleGeometry(0.012, 16));
+      const spec = new THREE.Mesh(specGeo, catchlightMat);
+      spec.position.set(lx - 0.02, ly + 0.022, caseHalfD + 0.053);
+      group.add(spec);
+
+      const spec2Geo = trackGeo(new THREE.CircleGeometry(0.006, 12));
+      const spec2 = new THREE.Mesh(spec2Geo, catchlightSecMat);
+      spec2.position.set(lx + 0.018, ly - 0.016, caseHalfD + 0.053);
+      group.add(spec2);
+    }
+
+    // 4. Right Side of Full-Width Camera Bar: Adaptive Flash, LiDAR Scanner & Studio Mic
+    const flashX = 0.355;
+    const flashY = 2.37;
+    const flashRingGeo = trackGeo(new THREE.TorusGeometry(0.052, 0.008, 14, 36));
+    const flashRing = new THREE.Mesh(flashRingGeo, metalMaterial);
+    flashRing.position.set(flashX, flashY, caseHalfD + 0.027);
+    group.add(flashRing);
+
+    const flashMat = trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#F5ECD9'),
+        emissive: new THREE.Color('#FAEED5'),
+        emissiveIntensity: 0.2,
+        roughness: 0.16,
+        clearcoat: 1.0,
+      })
+    );
+    const flashGeo = trackGeo(new THREE.CircleGeometry(0.049, 32));
+    const flashMesh = new THREE.Mesh(flashGeo, flashMat);
+    flashMesh.position.set(flashX, flashY, caseHalfD + 0.027);
+    group.add(flashMesh);
+
+    // LiDAR Scanner (bottom-right of camera bar)
+    const lidarX = 0.355;
+    const lidarY = 2.1;
+    const lidarRingGeo = trackGeo(new THREE.TorusGeometry(0.055, 0.007, 14, 36));
+    const lidarRing = new THREE.Mesh(lidarRingGeo, lensBezelMat);
+    lidarRing.position.set(lidarX, lidarY, caseHalfD + 0.027);
+    group.add(lidarRing);
+
+    const lidarMat = trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#13161C'),
+        roughness: 0.12,
+        metalness: 0.25,
+        clearcoat: 0.9,
+      })
+    );
+    const lidarGeo = trackGeo(new THREE.CircleGeometry(0.052, 32));
+    const lidarMesh = new THREE.Mesh(lidarGeo, lidarMat);
+    lidarMesh.position.set(lidarX, lidarY, caseHalfD + 0.027);
+    group.add(lidarMesh);
+
+    // Studio rear microphone pinhole centered between flash and LiDAR
+    const micGeo = trackGeo(new THREE.CircleGeometry(0.018, 20));
+    const micMesh = new THREE.Mesh(micGeo, lensBarrelMat);
+    micMesh.position.set(0.355, 2.235, caseHalfD + 0.027);
+    group.add(micMesh);
+
+    // 5. Sublimatable Back Insert Plate strictly BELOW the camera bar with curved cradle shoulders
+    // Matches the exact FOR IP17 PRO MAX printable area in the attached reference photo
+    const xLeft = -0.596;
+    const xRight = 0.596;
+    const yBottom = 0.056;
+    const yFlatTop = 1.918; // flush directly below the black camera bar bezel
+    const yShoulder = 2.045; // smooth outer curve hugging the camera bar's bottom corners
+    const flatHalfX = 0.385;
+    const rBot = 0.172;
+
+    const insertShape = new THREE.Shape();
+    insertShape.moveTo(xLeft + rBot, yBottom);
+    insertShape.lineTo(xRight - rBot, yBottom);
+    insertShape.quadraticCurveTo(xRight, yBottom, xRight, yBottom + rBot);
+    insertShape.lineTo(xRight, yShoulder);
+    // Smooth concave upper-right shoulder cradling bottom-right corner of the camera bar
+    insertShape.quadraticCurveTo(xRight - 0.05, yFlatTop + 0.012, flatHalfX, yFlatTop);
+    insertShape.lineTo(-flatHalfX, yFlatTop);
+    // Smooth concave upper-left shoulder cradling bottom-left corner of the camera bar
+    insertShape.quadraticCurveTo(xLeft + 0.05, yFlatTop + 0.012, xLeft, yShoulder);
+    insertShape.lineTo(xLeft, yBottom + rBot);
+    insertShape.quadraticCurveTo(xLeft, yBottom, xLeft + rBot, yBottom);
+
+    const insertBaseGeo = trackGeo(new THREE.ShapeGeometry(insertShape, 28));
+    const insertBaseMesh = new THREE.Mesh(insertBaseGeo, baseMaterial);
+    insertBaseMesh.position.z = caseHalfD + 0.002;
+    insertBaseMesh.receiveShadow = true;
+    group.add(insertBaseMesh);
+
+    // Planar-UV transparent sublimation print overlay flush on insert plate
+    const insertWrapGeo = trackGeo(new THREE.ShapeGeometry(insertShape, 28));
+    const uvAttr = insertWrapGeo.attributes.uv;
+    const posAttr = insertWrapGeo.attributes.position;
+    const spanW = xRight - xLeft;
+    const spanH = yShoulder - yBottom;
+    for (let i = 0; i < posAttr.count; i++) {
+      const px = posAttr.getX(i);
+      const py = posAttr.getY(i);
+      uvAttr.setXY(i, (px - xLeft) / spanW, (py - yBottom) / spanH);
+    }
+    uvAttr.needsUpdate = true;
+
+    const insertWrapMesh = new THREE.Mesh(insertWrapGeo, wrapMaterial);
+    insertWrapMesh.position.z = caseHalfD + 0.004;
+    insertWrapMesh.receiveShadow = true;
+    group.add(insertWrapMesh);
+
+    // 6. Pro Max Tactile Side Buttons (Action + Volume on +X, Power + Camera Control on -X)
+    const sideBtnSpecs: Array<[number, number, number, number]> = [
+      [-caseHalfW - 0.017, 1.72, 0.3, 0.03], // Side / Power button
+      [caseHalfW + 0.017, 2.04, 0.11, 0.028], // Action button
+      [caseHalfW + 0.017, 1.78, 0.2, 0.03], // Volume up
+      [caseHalfW + 0.017, 1.52, 0.2, 0.03], // Volume down
+    ];
+    for (const [bx, by, bh, bw] of sideBtnSpecs) {
+      const btnGeo = trackGeo(new THREE.BoxGeometry(bw, bh, 0.062));
+      const btn = new THREE.Mesh(btnGeo, tpuMat);
+      btn.position.set(bx, by, 0);
+      group.add(btn);
+    }
+
+    // Recessed sapphire Camera Control button on lower right edge (-X from back view)
+    const camCtrlTrimGeo = trackGeo(new THREE.BoxGeometry(0.018, 0.28, 0.056));
+    const camCtrlTrim = new THREE.Mesh(camCtrlTrimGeo, metalMaterial);
+    camCtrlTrim.position.set(-caseHalfW - 0.008, 0.88, 0);
+    group.add(camCtrlTrim);
+
+    const camCtrlBtnGeo = trackGeo(new THREE.BoxGeometry(0.022, 0.25, 0.04));
+    const camCtrlBtn = new THREE.Mesh(camCtrlBtnGeo, lensBarrelMat);
+    camCtrlBtn.position.set(-caseHalfW - 0.01, 0.88, 0);
+    group.add(camCtrlBtn);
+
+    // Bottom USB-C port with brushed rim & precision speaker holes
+    const portRimGeo = trackGeo(new THREE.BoxGeometry(0.22, 0.012, 0.072));
+    const portRim = new THREE.Mesh(portRimGeo, metalMaterial);
+    portRim.position.set(0, 0.002, 0);
+    group.add(portRim);
+
+    const portGeo = trackGeo(new THREE.BoxGeometry(0.18, 0.015, 0.052));
+    const portMesh = new THREE.Mesh(portGeo, lensBarrelMat);
+    portMesh.position.set(0, 0.004, 0);
+    group.add(portMesh);
+
+    const spkHoleGeo = trackGeo(new THREE.CylinderGeometry(0.011, 0.011, 0.012, 12));
+    const spkPositions = [-0.39, -0.34, -0.29, -0.24, 0.24, 0.29, 0.34, 0.39];
+    const spkInst = new THREE.InstancedMesh(spkHoleGeo, lensBarrelMat, spkPositions.length);
+    const spkDummy = new THREE.Object3D();
+    spkPositions.forEach((sx, idx) => {
+      spkDummy.position.set(sx, 0.003, 0);
+      spkDummy.updateMatrix();
+      spkInst.setMatrixAt(idx, spkDummy.matrix);
+    });
+    spkInst.instanceMatrix.needsUpdate = true;
+    spkInst.computeBoundingSphere();
+    group.add(spkInst);
+
+    // 7. Front Pro Max Edge-to-Edge OLED Display & Dynamic Island (visible when orbiting to front)
+    const screenShape = makeRoundedRectShape(-0.585, 0.068, 1.17, 2.524, 0.17);
+    const screenGeo = trackGeo(new THREE.ShapeGeometry(screenShape, 28));
+    screenGeo.rotateY(Math.PI);
+    const screenMat = trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#0B0F16'),
+        roughness: 0.05,
+        metalness: 0.1,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+        envMapIntensity: 1.45,
+      })
+    );
+    const screenMesh = new THREE.Mesh(screenGeo, screenMat);
+    screenMesh.position.z = -(caseHalfD + 0.002);
+    group.add(screenMesh);
+
+    const islandPillGeo = trackGeo(new THREE.CapsuleGeometry(0.03, 0.17, 8, 16));
+    islandPillGeo.rotateZ(Math.PI / 2);
+    const islandPill = new THREE.Mesh(islandPillGeo, lensBarrelMat);
+    islandPill.position.set(0, 2.47, -(caseHalfD + 0.006));
+    group.add(islandPill);
+
+    const frontCamGeo = trackGeo(new THREE.CircleGeometry(0.014, 16));
+    frontCamGeo.rotateY(Math.PI);
+    const frontCam = new THREE.Mesh(frontCamGeo, lensGlassMat);
+    frontCam.position.set(-0.075, 2.47, -(caseHalfD + 0.008));
+    group.add(frontCam);
   }
 
   return {

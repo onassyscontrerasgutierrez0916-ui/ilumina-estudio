@@ -1,9 +1,11 @@
 import { supabase } from '../lib/supabase';
 import { OrderDesigns } from './OrderDesigns';
+import { withDesignFiles } from '../lib/designs';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Download,
+  FileDown,
   Image as ImageIcon,
   Lock,
   LogOut,
@@ -26,6 +28,12 @@ import type {
   StoreSettings,
   SublimationGroup,
 } from '../types';
+import {
+  downloadDataUrlAsFile,
+  exportOrderDesignerPdf,
+  matchCatalogProduct,
+  resolveOrderProductsForLegacy,
+} from '../utils/designerPdf';
 import { compressImageFile, compressLogoFile, sanitizeLogoUrl } from '../utils/imageCompress';
 import { IluminaLogo } from './IluminaLogo';
 
@@ -147,6 +155,17 @@ export function AdminPanel({
   const [orderCustomer, setOrderCustomer] = useState('');
   const [orderSummary, setOrderSummary] = useState('');
   const [orderTotal, setOrderTotal] = useState('');
+  const [exportingPdfOrderId, setExportingPdfOrderId] = useState<string | null>(null);
+
+  const handleDownloadOrderPdf = async (order: StoreOrder) => {
+    if (exportingPdfOrderId) return;
+    setExportingPdfOrderId(order.id);
+    try {
+      await exportOrderDesignerPdf(await withDesignFiles(order), settings, products);
+    } finally {
+      setExportingPdfOrderId(null);
+    }
+  };
 
   // Settings draft state
   const [draftSettings, setDraftSettings] = useState<StoreSettings>(settings);
@@ -1152,59 +1171,307 @@ export function AdminPanel({
                       Aún no hay pedidos pendientes. Los envíos desde el carrito aparecen aquí.
                     </p>
                   ) : (
-                    activeOrders.map((order) => (
-                      <div
-                        key={order.id}
-                        className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#1E2636] bg-[#141B29] p-4"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-white text-sm">
-                              {order.customerName}
-                            </span>
-                            <span className="text-xs font-bold tabular-nums text-[#98FF00]">
-                              RD${order.totalEstimate.toLocaleString('es-DO')}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs text-[#94A3B8]">{order.itemsSummary}</p>
-                          {order.designSpecs && (
-                            <details className="mt-2 rounded-lg border border-[#2A354A] bg-[#0F141F] px-3 py-2 text-[11px] text-[#CBD5E1]">
-                              <summary className="cursor-pointer font-bold text-[#98FF00] select-none">
-                                Ficha para diseñador
-                              </summary>
-                              <pre className="mt-1.5 whitespace-pre-wrap font-sans leading-relaxed text-[#CBD5E1]">
-                                {order.designSpecs}
-                              </pre>
-                            </details>
-                          )}
-                          <OrderDesigns designs={order.designs} />
-                          <p className="mt-1 text-[11px] text-[#64748B]">{order.createdAt}</p>
-                        </div>
+                    activeOrders.map((order) => {
+                      const hasDesignItems = Boolean(order.designItems && order.designItems.length > 0);
+                      const legacyMatches = hasDesignItems
+                        ? []
+                        : resolveOrderProductsForLegacy(order, products);
+                      const hasDesignerSheet = Boolean(
+                        order.designSpecs || hasDesignItems || legacyMatches.length > 0
+                      );
+                      const isExporting = exportingPdfOrderId === order.id;
 
-                        <div className="flex items-center gap-2">
-                          <select
-                            value={order.status}
-                            onChange={(e) =>
-                              onUpdateOrderStatus(order.id, e.target.value as OrderStatus)
-                            }
-                            aria-label="Cambiar estado de pedido"
-                            className="h-9 rounded-lg border border-[#2A354A] bg-[#182030] px-2.5 text-xs font-semibold text-white focus:border-[#98FF00] focus:outline-none"
-                          >
-                            <option value="pendiente">Pendiente</option>
-                            <option value="en_proceso">En proceso</option>
-                            <option value="completado">Completado (Vendido)</option>
-                          </select>
-                          <button
-                            type="button"
-                            onClick={() => onDeleteOrder(order.id)}
-                            aria-label="Eliminar pedido"
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#4A2027] bg-[#2C171B] text-[#F87171] cursor-pointer"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                      return (
+                        <div
+                          key={order.id}
+                          className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-[#1E2636] bg-[#141B29] p-4"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-white text-sm">
+                                {order.customerName}
+                              </span>
+                              <span className="text-xs font-bold tabular-nums text-[#98FF00]">
+                                RD${order.totalEstimate.toLocaleString('es-DO')}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-xs text-[#94A3B8]">{order.itemsSummary}</p>
+
+                            {hasDesignerSheet && (
+                              <details
+                                open={
+                                  hasDesignItems &&
+                                  order.designItems!.some((d) =>
+                                    Boolean(
+                                      (d.previewAngles && d.previewAngles.length > 0) ||
+                                        d.previewDataUrl ||
+                                        d.printFileDataUrl ||
+                                        d.originalImageDataUrl
+                                    )
+                                  )
+                                }
+                                className="mt-2.5 rounded-xl border border-[#2A354A] bg-[#0F141F] p-3 text-[11px] text-[#CBD5E1]"
+                              >
+                                <summary className="cursor-pointer font-bold text-[#98FF00] select-none flex items-center justify-between gap-2">
+                                  <span>Ficha para diseñador</span>
+                                  <span className="text-[10px] font-medium text-[#94A3B8]">
+                                    Ver detalles e imágenes
+                                  </span>
+                                </summary>
+
+                                <div className="mt-3 space-y-3">
+                                  {hasDesignItems ? (
+                                    order.designItems!.map((di, idx) => {
+                                      const prodMatch = matchCatalogProduct(
+                                        di.productTitle,
+                                        products,
+                                        di.productId
+                                      );
+                                      const hasAngles = Boolean(
+                                        di.previewAngles && di.previewAngles.length > 0
+                                      );
+                                      const hasCustomImages = Boolean(
+                                        hasAngles ||
+                                          di.previewDataUrl ||
+                                          di.originalImageDataUrl ||
+                                          di.printFileDataUrl
+                                      );
+                                      const productImg = hasCustomImages
+                                        ? null
+                                        : di.productImage || prodMatch?.image || null;
+
+                                      return (
+                                        <div
+                                          key={`${order.id}-di-${idx}`}
+                                          className="rounded-lg border border-[#1E2636] bg-[#141B29] p-2.5 space-y-2.5"
+                                        >
+                                          <p className="text-xs font-bold text-white">
+                                            {di.quantity}× {di.productTitle}{' '}
+                                            <span className="font-normal text-[#94A3B8]">
+                                              · {di.option}
+                                            </span>
+                                          </p>
+
+                                          {hasAngles && (
+                                            <div className="space-y-1.5">
+                                              <p className="text-[10px] font-bold uppercase tracking-wide text-[#94A3B8]">
+                                                Vistas 3D desde distintos ángulos
+                                              </p>
+                                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                                {di.previewAngles!.map((angle, aIdx) => (
+                                                  <div
+                                                    key={`${order.id}-di-${idx}-a-${aIdx}`}
+                                                    className="flex flex-col items-center gap-1 rounded-lg border border-[#2A354A] bg-[#0B0F17] p-1.5"
+                                                  >
+                                                    <img
+                                                      src={angle.dataUrl}
+                                                      alt={`${di.productTitle} — ${angle.label}`}
+                                                      className="h-24 w-full rounded object-contain bg-white"
+                                                    />
+                                                    <button
+                                                      type="button"
+                                                      onClick={() =>
+                                                        downloadDataUrlAsFile(
+                                                          angle.dataUrl,
+                                                          `vista-${order.id}-${idx + 1}-${aIdx + 1}.jpg`
+                                                        )
+                                                      }
+                                                      className="inline-flex items-center gap-1 text-[10px] font-bold text-[#CBD5E1] hover:text-[#98FF00] cursor-pointer"
+                                                    >
+                                                      <Download
+                                                        className="h-3 w-3"
+                                                        aria-hidden="true"
+                                                      />
+                                                      <span>{angle.label}</span>
+                                                    </button>
+                                                  </div>
+                                                ))}
+                                              </div>
+                                            </div>
+                                          )}
+
+                                          {((!hasAngles && di.previewDataUrl) ||
+                                            di.originalImageDataUrl ||
+                                            di.printFileDataUrl ||
+                                            productImg) && (
+                                            <div className="flex flex-wrap gap-2.5">
+                                              {!hasAngles && di.previewDataUrl && (
+                                                <div className="flex flex-col items-center gap-1 rounded-lg border border-[#2A354A] bg-[#0B0F17] p-1.5">
+                                                  <img
+                                                    src={di.previewDataUrl}
+                                                    alt={`Vista previa ${di.productTitle}`}
+                                                    className="h-24 w-24 rounded object-contain bg-white"
+                                                  />
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      downloadDataUrlAsFile(
+                                                        di.previewDataUrl!,
+                                                        `vista-${order.id}-${idx + 1}.png`
+                                                      )
+                                                    }
+                                                    className="inline-flex items-center gap-1 text-[10px] font-bold text-[#CBD5E1] hover:text-[#98FF00] cursor-pointer"
+                                                  >
+                                                    <Download className="h-3 w-3" aria-hidden="true" />
+                                                    <span>Vista 3D</span>
+                                                  </button>
+                                                </div>
+                                              )}
+
+                                              {di.originalImageDataUrl && (
+                                                <div className="flex flex-col items-center gap-1 rounded-lg border border-[#2A354A] bg-[#0B0F17] p-1.5">
+                                                  <img
+                                                    src={di.originalImageDataUrl}
+                                                    alt={`Foto original ${di.productTitle}`}
+                                                    className="h-24 w-24 rounded object-cover bg-white"
+                                                  />
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      downloadDataUrlAsFile(
+                                                        di.originalImageDataUrl!,
+                                                        `foto-original-${order.id}-${idx + 1}.png`
+                                                      )
+                                                    }
+                                                    className="inline-flex items-center gap-1 text-[10px] font-bold text-[#CBD5E1] hover:text-[#98FF00] cursor-pointer"
+                                                  >
+                                                    <Download className="h-3 w-3" aria-hidden="true" />
+                                                    <span>Foto original</span>
+                                                  </button>
+                                                </div>
+                                              )}
+
+                                              {di.printFileDataUrl && (
+                                                <div className="flex flex-col items-center gap-1 rounded-lg border border-dashed border-[#D1116B]/60 bg-[#0B0F17] p-1.5">
+                                                  <img
+                                                    src={di.printFileDataUrl}
+                                                    alt={`Arte sublimación ${di.productTitle}`}
+                                                    className="h-24 w-36 rounded object-contain bg-white"
+                                                  />
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      downloadDataUrlAsFile(
+                                                        di.printFileDataUrl!,
+                                                        `arte-sublimacion-${order.id}-${idx + 1}.png`
+                                                      )
+                                                    }
+                                                    className="inline-flex items-center gap-1 text-[10px] font-bold text-[#FF7AB8] hover:text-white cursor-pointer"
+                                                  >
+                                                    <Download className="h-3 w-3" aria-hidden="true" />
+                                                    <span>Arte PNG</span>
+                                                  </button>
+                                                </div>
+                                              )}
+
+                                              {productImg && (
+                                                <div className="flex flex-col items-center gap-1 rounded-lg border border-[#2A354A] bg-[#0B0F17] p-1.5">
+                                                  <img
+                                                    src={productImg}
+                                                    alt={`Producto ${di.productTitle}`}
+                                                    className="h-24 w-24 rounded object-contain bg-white"
+                                                  />
+                                                  <span className="text-[10px] font-semibold text-[#94A3B8]">
+                                                    Producto
+                                                  </span>
+                                                </div>
+                                              )}
+                                            </div>
+                                          )}
+
+                                          {(di.designSpecs || di.notes) && (
+                                            <pre className="whitespace-pre-wrap font-sans leading-relaxed text-[#CBD5E1]">
+                                              {di.designSpecs || di.notes}
+                                            </pre>
+                                          )}
+                                        </div>
+                                      );
+                                    })
+                                  ) : (
+                                    <div className="space-y-2.5">
+                                      {legacyMatches.length > 0 && (
+                                        <div className="flex flex-wrap gap-2">
+                                          {legacyMatches.map((prod) => (
+                                            <div
+                                              key={`${order.id}-legacy-${prod.id}`}
+                                              className="flex flex-col items-center gap-1 rounded-lg border border-[#2A354A] bg-[#0B0F17] p-1.5"
+                                            >
+                                              <img
+                                                src={prod.image}
+                                                alt={prod.title}
+                                                className="h-20 w-20 rounded object-contain bg-white"
+                                              />
+                                              <span className="max-w-20 truncate text-[10px] font-semibold text-[#94A3B8]">
+                                                {prod.title}
+                                              </span>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      )}
+                                      {order.designSpecs && (
+                                        <pre className="whitespace-pre-wrap font-sans leading-relaxed text-[#CBD5E1]">
+                                          {order.designSpecs}
+                                        </pre>
+                                      )}
+                                    </div>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    disabled={isExporting}
+                                    onClick={() => handleDownloadOrderPdf(order)}
+                                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#98FF00] px-3 text-[11px] font-extrabold text-[#070A11] hover:bg-[#A8FF29] disabled:opacity-60 cursor-pointer"
+                                  >
+                                    <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>
+                                      {isExporting
+                                        ? 'Generando PDF...'
+                                        : 'Descargar ficha en PDF'}
+                                    </span>
+                                  </button>
+                                </div>
+                              </details>
+                            )}
+
+                            <OrderDesigns designs={order.designs} />
+                            <p className="mt-1.5 text-[11px] text-[#64748B]">{order.createdAt}</p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={isExporting}
+                              onClick={() => handleDownloadOrderPdf(order)}
+                              title="Descargar ficha del diseñador en PDF"
+                              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#2A354A] bg-[#182030] px-3 text-xs font-bold text-[#98FF00] hover:bg-[#232E44] disabled:opacity-60 cursor-pointer"
+                            >
+                              <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{isExporting ? 'PDF...' : 'PDF'}</span>
+                            </button>
+                            <select
+                              value={order.status}
+                              onChange={(e) =>
+                                onUpdateOrderStatus(order.id, e.target.value as OrderStatus)
+                              }
+                              aria-label="Cambiar estado de pedido"
+                              className="h-9 rounded-lg border border-[#2A354A] bg-[#182030] px-2.5 text-xs font-semibold text-white focus:border-[#98FF00] focus:outline-none"
+                            >
+                              <option value="pendiente">Pendiente</option>
+                              <option value="en_proceso">En proceso</option>
+                              <option value="completado">Completado (Vendido)</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteOrder(order.id)}
+                              aria-label="Eliminar pedido"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#4A2027] bg-[#2C171B] text-[#F87171] cursor-pointer"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>
@@ -1236,31 +1503,44 @@ export function AdminPanel({
                   </p>
                 ) : (
                   <div className="space-y-2.5">
-                    {soldOrders.map((order) => (
-                      <div
-                        key={order.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1E2636] bg-[#141B29] p-4"
-                      >
-                        <div>
-                          <p className="text-sm font-bold text-white">{order.customerName}</p>
-                          <p className="text-xs text-[#94A3B8]">{order.itemsSummary}</p>
-                          <p className="text-[11px] text-[#64748B] mt-0.5">{order.createdAt}</p>
-                          <OrderDesigns designs={order.designs} />
+                    {soldOrders.map((order) => {
+                      const isExporting = exportingPdfOrderId === order.id;
+                      return (
+                        <div
+                          key={order.id}
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1E2636] bg-[#141B29] p-4"
+                        >
+                          <div>
+                            <p className="text-sm font-bold text-white">{order.customerName}</p>
+                            <p className="text-xs text-[#94A3B8]">{order.itemsSummary}</p>
+                            <p className="text-[11px] text-[#64748B] mt-0.5">{order.createdAt}</p>
+                            <OrderDesigns designs={order.designs} />
+                          </div>
+                          <div className="flex items-center gap-2.5">
+                            <span className="font-display text-base font-extrabold tabular-nums text-[#98FF00]">
+                              RD${order.totalEstimate.toLocaleString('es-DO')}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isExporting}
+                              onClick={() => handleDownloadOrderPdf(order)}
+                              title="Descargar ficha del diseñador en PDF"
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#2A354A] bg-[#182030] px-2.5 text-xs font-bold text-[#98FF00] hover:bg-[#232E44] disabled:opacity-60 cursor-pointer"
+                            >
+                              <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{isExporting ? 'PDF...' : 'PDF'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onUpdateOrderStatus(order.id, 'pendiente')}
+                              className="h-8 rounded-lg border border-[#2A354A] bg-[#182030] px-2.5 text-xs text-[#CBD5E1] cursor-pointer"
+                            >
+                              Reabrir
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-3">
-                          <span className="font-display text-base font-extrabold tabular-nums text-[#98FF00]">
-                            RD${order.totalEstimate.toLocaleString('es-DO')}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => onUpdateOrderStatus(order.id, 'pendiente')}
-                            className="h-8 rounded-lg border border-[#2A354A] bg-[#182030] px-2.5 text-xs text-[#CBD5E1] cursor-pointer"
-                          >
-                            Reabrir
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

@@ -1,6 +1,11 @@
 import type { ProductId } from '../types';
 
-export type VesselId = 'taza' | 'termo_skinny' | 'termo_botella' | 'taza_conica';
+export type VesselId =
+  | 'taza'
+  | 'termo_skinny'
+  | 'termo_botella'
+  | 'taza_conica'
+  | 'funda_iphone';
 export type FinishMode = 'brillante' | 'mate' | 'metalico';
 export type FitMode = 'cover' | 'contain';
 export type CameraPreset = 'frente' | 'angulo' | 'atras' | 'arriba';
@@ -75,6 +80,20 @@ export const VESSEL_OPTIONS: VesselMeta[] = [
     canvasAspect: 2.1,
     defaultBaseColor: '#FFFFFF',
     defaultAccentColor: '#0B0D12',
+    defaultFinish: 'brillante',
+  },
+  {
+    id: 'funda_iphone',
+    productId: 'llaveros',
+    label: 'Cover iPhone 18 Pro Max',
+    shortLabel: 'iPhone 18 Pro Max',
+    capacity: '6.9" · Pro Max',
+    priceFrom: 395,
+    priceLabel: 'RD$395',
+    printAreaLabel: '7.5 × 11.8 cm',
+    canvasAspect: 0.63,
+    defaultBaseColor: '#FFFFFF',
+    defaultAccentColor: '#14171D',
     defaultFinish: 'brillante',
   },
 ];

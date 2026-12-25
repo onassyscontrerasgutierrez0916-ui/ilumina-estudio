@@ -1,4 +1,4 @@
-import type { OrderDesign } from '../types';
+import type { OrderDesign, StoreOrder } from '../types';
 import { supabase } from './supabase';
 
 const BUCKET = 'disenos';
@@ -35,4 +35,33 @@ export async function designUrl(path: string, download = false): Promise<string 
 export function deleteDesigns(designs: OrderDesign[]) {
   const paths = designs.flatMap((d) => [d.art, d.preview, d.photo]).filter((p): p is string => Boolean(p));
   return paths.length ? supabase.storage.from(BUCKET).remove(paths) : Promise.resolve();
+}
+
+async function readDesignFile(path: string | null): Promise<string | null> {
+  if (!path) return null;
+  const { data } = await supabase.storage.from(BUCKET).download(path);
+  if (!data) return null;
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(data);
+  });
+}
+
+/** Recupera las imágenes en alta calidad antes de crear la ficha PDF. */
+export async function withDesignFiles(order: StoreOrder): Promise<StoreOrder> {
+  if (!order.designItems) return order;
+  const designItems = await Promise.all(
+    order.designItems.map(async (item) =>
+      item.design
+        ? {
+            ...item,
+            printFileDataUrl: await readDesignFile(item.design.art),
+            originalImageDataUrl: await readDesignFile(item.design.photo),
+          }
+        : item
+    )
+  );
+  return { ...order, designItems };
 }

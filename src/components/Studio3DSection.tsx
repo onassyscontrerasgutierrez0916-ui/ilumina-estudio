@@ -66,7 +66,7 @@ function compressSnapshotForCart(dataUrl: string | null): Promise<string | null>
     const img = new Image();
     img.onload = () => {
       try {
-        const maxDim = 480;
+        const maxDim = 760;
         const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(img.width * scale));
@@ -78,7 +78,22 @@ function compressSnapshotForCart(dataUrl: string | null): Promise<string | null>
         }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         const compressed = canvas.toDataURL('image/png');
-        resolve(compressed.length < 145000 ? compressed : canvas.toDataURL('image/jpeg', 0.8));
+        if (compressed.length < 320000) {
+          resolve(compressed);
+          return;
+        }
+        const jpgCanvas = document.createElement('canvas');
+        jpgCanvas.width = canvas.width;
+        jpgCanvas.height = canvas.height;
+        const jCtx = jpgCanvas.getContext('2d');
+        if (jCtx) {
+          jCtx.fillStyle = '#FFFFFF';
+          jCtx.fillRect(0, 0, jpgCanvas.width, jpgCanvas.height);
+          jCtx.drawImage(img, 0, 0, jpgCanvas.width, jpgCanvas.height);
+          resolve(jpgCanvas.toDataURL('image/jpeg', 0.85));
+          return;
+        }
+        resolve(compressed);
       } catch {
         resolve(dataUrl);
       }
@@ -124,6 +139,8 @@ export function Studio3DSection({
 
   const currentVessel =
     VESSEL_OPTIONS.find((item) => item.id === vesselId) ?? VESSEL_OPTIONS[0];
+  const isPhoneCase = vesselId === 'funda_iphone';
+  const artResolutionLabel = isPhoneCase ? '2048×3240' : '4096×2048';
 
   const handleSelectVessel = (nextId: VesselId) => {
     const meta = VESSEL_OPTIONS.find((item) => item.id === nextId);
@@ -231,16 +248,22 @@ export function Studio3DSection({
     document.body.appendChild(link);
     link.click();
     link.remove();
-    onNotify?.('Arte plano PNG descargado (4096×2048 listo para impresión)');
+    onNotify?.(`Arte plano PNG descargado (${artResolutionLabel} listo para impresión)`);
   };
 
   const handleOrderDesign = async () => {
     if (isOrdering) return;
     setIsOrdering(true);
     try {
-      const rawSnapshot = viewerRef.current?.captureSnapshot() ?? null;
-      const previewDataUrl = await compressSnapshotForCart(rawSnapshot);
+      const previewAngles = viewerRef.current?.captureMultiAngleSnapshots() ?? [];
+      const rawSnapshot =
+        previewAngles.length > 0 ? null : viewerRef.current?.captureSnapshot() ?? null;
+      const previewDataUrl =
+        previewAngles[0]?.dataUrl ?? (await compressSnapshotForCart(rawSnapshot));
       const printFileDataUrl = viewerRef.current?.capturePrintTexture() ?? null;
+      const originalImageDataUrl = photoThumb
+        ? await compressSnapshotForCart(photoThumb)
+        : null;
 
       const baseLabel =
         VESSEL_COLOR_SWATCHES.find((s) => s.hex.toLowerCase() === baseColor.toLowerCase())
@@ -252,11 +275,12 @@ export function Studio3DSection({
         FINISH_OPTIONS.find((f) => f.id === finish)?.label ?? 'Brillante';
 
       const fitLabel = photoTransform.fit === 'cover' ? 'Llenar área' : 'Mostrar completa';
+      const accentRoleLabel = isPhoneCase ? 'Borde TPU' : 'Asa / Interior / Tapa';
       const specLines = [
         `Producto: ${currentVessel.label} (${currentVessel.capacity})`,
-        `Área de impresión: ${currentVessel.printAreaLabel} (4096×2048 px PNG)`,
+        `Área de impresión: ${currentVessel.printAreaLabel} (${artResolutionLabel} px PNG)`,
         `Color base: ${baseLabel} (${baseColor})`,
-        `Asa / Interior / Tapa: ${accentLabel} (${accentColor})`,
+        `${accentRoleLabel}: ${accentLabel} (${accentColor})`,
         `Acabado: ${finishLabel}`,
       ];
       if (photoFileName) {
@@ -273,7 +297,7 @@ export function Studio3DSection({
       const designSpecs = specLines.join('\n');
       const noteParts = [
         `Área: ${currentVessel.printAreaLabel}`,
-        `Asa/Tapa: ${accentLabel}`,
+        `${isPhoneCase ? 'Borde TPU' : 'Asa/Tapa'}: ${accentLabel}`,
         `Acabado: ${finishLabel}`,
       ];
       if (photoFileName) noteParts.push(`Foto: ${photoFileName}`);
@@ -283,7 +307,7 @@ export function Studio3DSection({
       try {
         design = await uploadDesign(`${currentVessel.label} · ${finishLabel}`, {
           art: printFileDataUrl,
-          preview: rawSnapshot,
+          preview: viewerRef.current?.captureSnapshot() ?? null,
           photo: photoThumb,
         });
       } catch {
@@ -304,7 +328,9 @@ export function Studio3DSection({
         fileName: photoFileName ?? `diseno-3d-${vesselId}.png`,
         fileType: 'image/png',
         previewDataUrl,
+        previewAngles: previewAngles.length > 0 ? previewAngles : undefined,
         printFileDataUrl,
+        originalImageDataUrl,
         designSpecs,
         notes: noteParts.join(' · '),
       };
@@ -341,7 +367,7 @@ export function Studio3DSection({
               <span>Personalizador 3D</span>
             </p>
             <h2 className="mt-2 font-display text-3xl sm:text-[38px] font-extrabold tracking-[-0.03em] leading-[1.04] theme-text">
-              Diseña tu taza o termo{' '}
+              Diseña tu taza, termo o cover{' '}
               <span className="theme-accent">en vivo.</span>
             </h2>
           </div>
@@ -499,7 +525,7 @@ export function Studio3DSection({
               <button
                 type="button"
                 onClick={handleDownloadPrintArtwork}
-                title="Descargar arte plano 2048×1024 px listo para sublimación"
+                title={`Descargar arte plano ${artResolutionLabel} px listo para sublimación`}
                 className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer ${softSurface}`}
               >
                 <Download className="h-3.5 w-3.5 text-[#D1116B]" aria-hidden="true" />
@@ -525,14 +551,18 @@ export function Studio3DSection({
               </p>
 
               <div className="grid grid-cols-2 gap-2">
-                {VESSEL_OPTIONS.map((item) => {
+                {VESSEL_OPTIONS.map((item, idx) => {
                   const selected = item.id === vesselId;
+                  const isLastOdd =
+                    VESSEL_OPTIONS.length % 2 === 1 && idx === VESSEL_OPTIONS.length - 1;
                   return (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => handleSelectVessel(item.id)}
                       className={`flex flex-col items-start rounded-2xl border p-3 text-left transition-all cursor-pointer ${
+                        isLastOdd ? 'col-span-2' : ''
+                      } ${
                         selected
                           ? 'border-[#D1116B] bg-[#D1116B]/10 ring-1 ring-[#D1116B]/30'
                           : isDarkPage
@@ -583,7 +613,7 @@ export function Studio3DSection({
                     Elige una foto de tu galería
                   </span>
                   <span className="text-[11px] theme-subtle">
-                    O arrástrala directamente sobre la taza (JPG, PNG, WebP)
+                    O arrástrala directamente sobre el producto (JPG, PNG, WebP)
                   </span>
                 </button>
               ) : (
@@ -634,7 +664,7 @@ export function Studio3DSection({
                     >
                       {(
                         [
-                          { id: 'cover', label: 'Llenar taza' },
+                          { id: 'cover', label: isPhoneCase ? 'Llenar cover' : 'Llenar área' },
                           { id: 'contain', label: 'Mostrar completa' },
                         ] as const
                       ).map((fit) => (
@@ -871,7 +901,9 @@ export function Studio3DSection({
                 </div>
 
                 <div>
-                  <p className="mb-1.5 text-[11px] font-semibold theme-muted">Asa / Interior / Tapa</p>
+                  <p className="mb-1.5 text-[11px] font-semibold theme-muted">
+                    {isPhoneCase ? 'Borde TPU' : 'Asa / Interior / Tapa'}
+                  </p>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {VESSEL_COLOR_SWATCHES.map((swatch) => (
                       <button
