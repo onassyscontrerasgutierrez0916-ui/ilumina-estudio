@@ -40,10 +40,12 @@ import {
   SITE_THEME_STORAGE_KEY,
   type SiteThemeId,
 } from './utils/siteThemes';
+import { optimizeArtworkForOrder } from './utils/designerPdf';
 import type {
   CartItem,
   DailyVisitsMap,
   HeroImagesConfig,
+  OrderDesignItem,
   OrderStatus,
   PreloadedDesign,
   ProductId,
@@ -372,10 +374,18 @@ export default function App() {
       const serializable = cart.map((item) => ({
         ...item,
         previewDataUrl:
-          item.previewDataUrl && item.previewDataUrl.length > 150000
+          item.previewDataUrl && item.previewDataUrl.length > 450000
             ? null
             : item.previewDataUrl,
-        printFileDataUrl: null,
+        previewAngles: item.previewAngles?.filter((v) => v.dataUrl.length <= 180000),
+        printFileDataUrl:
+          item.printFileDataUrl && item.printFileDataUrl.length > 450000
+            ? null
+            : item.printFileDataUrl,
+        originalImageDataUrl:
+          item.originalImageDataUrl && item.originalImageDataUrl.length > 450000
+            ? null
+            : item.originalImageDataUrl,
       }));
       window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(serializable));
     } catch {
@@ -385,7 +395,24 @@ export default function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+      const compactOrders = orders.map((order) => ({
+        ...order,
+        designItems: order.designItems?.map((di) => ({
+          ...di,
+          previewDataUrl:
+            di.previewDataUrl && di.previewDataUrl.length > 350000 ? null : di.previewDataUrl,
+          previewAngles: di.previewAngles?.filter((v) => v.dataUrl.length <= 180000),
+          printFileDataUrl:
+            di.printFileDataUrl && di.printFileDataUrl.length > 450000
+              ? null
+              : di.printFileDataUrl,
+          originalImageDataUrl:
+            di.originalImageDataUrl && di.originalImageDataUrl.length > 350000
+              ? null
+              : di.originalImageDataUrl,
+        })),
+      }));
+      window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(compactOrders));
     } catch {
       // Ignore storage quota errors
     }
@@ -603,24 +630,95 @@ export default function App() {
     const summary = items
       .map((item) => `${item.quantity}× ${item.productTitle}`)
       .join(', ');
-    const designSpecs = items
-      .filter((item) => Boolean(item.designSpecs))
-      .map((item) => `[${item.productTitle}]\n${item.designSpecs}`)
-      .join('\n\n') || null;
+    const designSpecs =
+      items
+        .filter((item) => Boolean(item.designSpecs))
+        .map((item) => `[${item.productTitle}]\n${item.designSpecs}`)
+        .join('\n\n') || null;
     const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
-    const newOrder: StoreOrder = {
-      id: `WA-${crypto.randomUUID().slice(0, 8)}`,
+    const orderId = `WA-${crypto.randomUUID().slice(0, 8)}`;
+    const createdAt = formatRdTimestamp(new Date());
+
+    const baseOrder: StoreOrder = {
+      id: orderId,
       customerName: customerName.trim() || 'Cliente WhatsApp',
       itemsSummary: summary || 'Cotización por WhatsApp',
       itemCount: Math.max(1, itemCount),
       totalEstimate: Math.max(0, Number.isFinite(total) ? total : 0),
       status: 'pendiente',
-      createdAt: formatRdTimestamp(new Date()),
+      createdAt,
       designSpecs,
+      designItems: items.map((item) => {
+        const catalogMatch = products.find((p) => p.id === item.productId);
+        return {
+          productId: item.productId,
+          productTitle: item.productTitle,
+          option: item.option,
+          colorBase: item.colorBase,
+          quantity: item.quantity,
+          unitLabel: item.unitLabel,
+          fileName: item.fileName,
+          productImage: catalogMatch?.image ?? null,
+          previewDataUrl: item.previewDataUrl ?? null,
+          previewAngles: item.previewAngles,
+          printFileDataUrl: item.printFileDataUrl ?? null,
+          originalImageDataUrl: item.originalImageDataUrl ?? null,
+          designSpecs: item.designSpecs ?? null,
+          notes: item.notes,
+        };
+      }),
     };
-    setOrders((prev) => [newOrder, ...prev]);
-    saveOrder(newOrder);
+
+    // Show immediately in the admin panel so customization images are never missed
+    setOrders((prev) => [baseOrder, ...prev]);
     setToastMessage('Pedido guardado en el panel');
+
+    const persistWithImages = async () => {
+      const designItems: OrderDesignItem[] = await Promise.all(
+        items.map(async (item) => {
+          const catalogMatch = products.find((p) => p.id === item.productId);
+          const previewAngles = item.previewAngles
+            ? (
+                await Promise.all(
+                  item.previewAngles.map(async (v) => {
+                    const opt = await optimizeArtworkForOrder(v.dataUrl, 520, false);
+                    return opt ? { label: v.label, dataUrl: opt } : null;
+                  })
+                )
+              ).filter((v): v is { label: string; dataUrl: string } => Boolean(v))
+            : undefined;
+          return {
+            productId: item.productId,
+            productTitle: item.productTitle,
+            option: item.option,
+            colorBase: item.colorBase,
+            quantity: item.quantity,
+            unitLabel: item.unitLabel,
+            fileName: item.fileName,
+            productImage: catalogMatch?.image ?? null,
+            previewDataUrl:
+              previewAngles && previewAngles[0]
+                ? previewAngles[0].dataUrl
+                : await optimizeArtworkForOrder(item.previewDataUrl, 760, true),
+            previewAngles:
+              previewAngles && previewAngles.length > 0 ? previewAngles : undefined,
+            printFileDataUrl: await optimizeArtworkForOrder(item.printFileDataUrl, 1280, false),
+            originalImageDataUrl: await optimizeArtworkForOrder(item.originalImageDataUrl, 900, false),
+            designSpecs: item.designSpecs ?? null,
+            notes: item.notes,
+          };
+        })
+      );
+
+      const optimizedOrder: StoreOrder = {
+        ...baseOrder,
+        designItems,
+      };
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? optimizedOrder : o)));
+      saveOrder(optimizedOrder);
+    };
+
+    void persistWithImages();
   };
 
   const handleUpdateSettings = (next: StoreSettings) => {

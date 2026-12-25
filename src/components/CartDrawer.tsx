@@ -50,7 +50,10 @@ export function CartDrawer({
   };
 
   const hasDownloadableDesigns = useMemo(
-    () => items.some((item) => Boolean(item.printFileDataUrl || item.previewDataUrl)),
+    () =>
+      items.some((item) =>
+        Boolean(item.printFileDataUrl || item.previewDataUrl || item.originalImageDataUrl)
+      ),
     [items]
   );
 
@@ -229,20 +232,132 @@ export function CartDrawer({
                             <p className="mt-1.5 text-xs text-[#344054]">{item.notes}</p>
                           )}
 
-                          {/* Designer-ready technical specification sheet */}
-                          {item.designSpecs && (
-                            <details className="mt-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-[11px] text-[#344054]">
-                              <summary className="cursor-pointer font-bold text-[#0F1623] select-none">
-                                Ficha técnica para diseñador
+                          {/* Designer-ready technical specification sheet with multi-angle 3D views */}
+                          {(item.designSpecs ||
+                            (item.previewAngles && item.previewAngles.length > 0) ||
+                            item.previewDataUrl ||
+                            item.printFileDataUrl ||
+                            item.originalImageDataUrl) && (
+                            <details
+                              open={Boolean(
+                                (item.previewAngles && item.previewAngles.length > 0) ||
+                                  item.previewDataUrl ||
+                                  item.printFileDataUrl ||
+                                  item.originalImageDataUrl
+                              )}
+                              className="mt-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-[11px] text-[#344054]"
+                            >
+                              <summary className="cursor-pointer font-bold text-[#0F1623] select-none flex items-center justify-between gap-2">
+                                <span>Ficha técnica para diseñador</span>
+                                {((item.previewAngles && item.previewAngles.length > 0) ||
+                                  item.previewDataUrl ||
+                                  item.printFileDataUrl ||
+                                  item.originalImageDataUrl) && (
+                                  <span className="text-[10px] font-semibold text-[#D1116B]">
+                                    Ver imágenes
+                                  </span>
+                                )}
                               </summary>
-                              <pre className="mt-1.5 whitespace-pre-wrap font-sans leading-relaxed text-[11px] text-[#475467]">
-                                {item.designSpecs}
-                              </pre>
+
+                              {item.previewAngles && item.previewAngles.length > 0 && (
+                                <div className="mt-2 space-y-1">
+                                  <p className="text-[10px] font-bold uppercase tracking-wide text-[#475467]">
+                                    Vistas 3D ({item.previewAngles.length} ángulos)
+                                  </p>
+                                  <div className="grid grid-cols-2 gap-1.5">
+                                    {item.previewAngles.map((angle, aIdx) => (
+                                      <figure
+                                        key={`${item.id}-angle-${aIdx}`}
+                                        className="rounded-md border border-gray-200 bg-[#FAFAFB] p-1"
+                                      >
+                                        <img
+                                          src={angle.dataUrl}
+                                          alt={`${item.productTitle} — ${angle.label}`}
+                                          className="h-24 w-full rounded bg-white object-contain"
+                                        />
+                                        <figcaption className="mt-1 flex items-center justify-between gap-1 px-0.5 text-[10px] font-semibold text-[#344054]">
+                                          <span className="truncate">{angle.label}</span>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              triggerDownloadPng(
+                                                angle.dataUrl,
+                                                `vista-${item.id}-${aIdx + 1}.jpg`
+                                              )
+                                            }
+                                            aria-label={`Descargar vista ${angle.label}`}
+                                            className="text-[#D1116B] hover:text-[#A91657] cursor-pointer shrink-0"
+                                          >
+                                            <Download className="h-3 w-3" aria-hidden="true" />
+                                          </button>
+                                        </figcaption>
+                                      </figure>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
+                              {((!(item.previewAngles && item.previewAngles.length > 0) &&
+                                item.previewDataUrl) ||
+                                item.originalImageDataUrl ||
+                                item.printFileDataUrl) && (
+                                <div className="mt-2 grid grid-cols-2 gap-1.5">
+                                  {!(item.previewAngles && item.previewAngles.length > 0) &&
+                                    item.previewDataUrl && (
+                                      <figure className="rounded-md border border-gray-200 bg-[#FAFAFB] p-1">
+                                        <img
+                                          src={item.previewDataUrl}
+                                          alt={`Vista previa 3D de ${item.productTitle}`}
+                                          className="h-24 w-full rounded bg-white object-contain"
+                                        />
+                                        <figcaption className="mt-1 text-center text-[10px] font-semibold text-[#344054]">
+                                          Vista previa 3D
+                                        </figcaption>
+                                      </figure>
+                                    )}
+                                  {item.originalImageDataUrl && (
+                                    <figure className="rounded-md border border-gray-200 bg-[#FAFAFB] p-1">
+                                      <img
+                                        src={item.originalImageDataUrl}
+                                        alt={`Foto subida para ${item.productTitle}`}
+                                        className="h-24 w-full rounded bg-white object-cover"
+                                      />
+                                      <figcaption className="mt-1 text-center text-[10px] font-semibold text-[#344054]">
+                                        Foto subida
+                                      </figcaption>
+                                    </figure>
+                                  )}
+                                  {item.printFileDataUrl && (
+                                    <figure
+                                      className={`rounded-md border border-dashed border-[#D1116B]/60 bg-[#FAFAFB] p-1 ${
+                                        item.originalImageDataUrl ? '' : 'col-span-2'
+                                      }`}
+                                    >
+                                      <img
+                                        src={item.printFileDataUrl}
+                                        alt={`Arte plano de sublimación de ${item.productTitle}`}
+                                        className="h-24 w-full rounded bg-white object-contain"
+                                      />
+                                      <figcaption className="mt-1 text-center text-[10px] font-semibold text-[#D1116B]">
+                                        Arte plano · Sublimación
+                                      </figcaption>
+                                    </figure>
+                                  )}
+                                </div>
+                              )}
+
+                              {item.designSpecs && (
+                                <pre className="mt-2 whitespace-pre-wrap font-sans leading-relaxed text-[11px] text-[#475467]">
+                                  {item.designSpecs}
+                                </pre>
+                              )}
                             </details>
                           )}
 
                           {/* Direct PNG downloads so customer & designer have print-ready files */}
-                          {(item.printFileDataUrl || item.previewDataUrl) && (
+                          {(item.printFileDataUrl ||
+                            item.previewDataUrl ||
+                            item.originalImageDataUrl) && (
                             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                               {item.printFileDataUrl && (
                                 <button
@@ -272,6 +387,21 @@ export function CartDrawer({
                                 >
                                   <Download className="h-3 w-3" aria-hidden="true" />
                                   <span>{item.printFileDataUrl ? 'Vista 3D PNG' : 'Descargar PNG'}</span>
+                                </button>
+                              )}
+                              {item.originalImageDataUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    triggerDownloadPng(
+                                      item.originalImageDataUrl!,
+                                      `foto-original-${item.id}.png`
+                                    )
+                                  }
+                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-gray-300 bg-white px-2.5 text-[11px] font-bold text-[#0F1623] hover:bg-gray-50 transition-colors cursor-pointer"
+                                >
+                                  <Download className="h-3 w-3" aria-hidden="true" />
+                                  <span>Foto original</span>
                                 </button>
                               )}
                             </div>

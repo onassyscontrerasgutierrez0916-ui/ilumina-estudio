@@ -39,6 +39,11 @@ export interface PreloadedDesign {
   previewDataUrl: string | null;
 }
 
+export interface DesignAngleView {
+  label: string;
+  dataUrl: string;
+}
+
 export interface CartItem {
   id: string;
   productId: ProductId;
@@ -52,12 +57,31 @@ export interface CartItem {
   fileName: string | null;
   fileType: string | null;
   previewDataUrl: string | null;
+  previewAngles?: DesignAngleView[];
   printFileDataUrl?: string | null;
+  originalImageDataUrl?: string | null;
   designSpecs?: string | null;
   notes: string;
 }
 
 export type OrderStatus = 'pendiente' | 'en_proceso' | 'completado';
+
+export interface OrderDesignItem {
+  productId?: ProductId;
+  productTitle: string;
+  option: string;
+  colorBase: string | null;
+  quantity: number;
+  unitLabel: string;
+  fileName: string | null;
+  productImage?: string | null;
+  previewDataUrl: string | null;
+  previewAngles?: DesignAngleView[];
+  printFileDataUrl: string | null;
+  originalImageDataUrl?: string | null;
+  designSpecs: string | null;
+  notes: string;
+}
 
 export interface StoreOrder {
   id: string;
@@ -68,6 +92,7 @@ export interface StoreOrder {
   totalEstimate: number;
   status: OrderStatus;
   designSpecs?: string | null;
+  designItems?: OrderDesignItem[];
 }
 
 export interface StoreSettings {
