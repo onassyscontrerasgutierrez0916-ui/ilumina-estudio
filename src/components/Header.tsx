@@ -100,7 +100,7 @@ export function Header({
 
   return (
     <header
-      className={`sticky top-0 z-40 border-b theme-header ${
+      className={`sticky top-0 z-40 border-b pt-[env(safe-area-inset-top,0px)] theme-header ${
         scrolled ? 'backdrop-blur-md shadow-[0_6px_24px_-18px_rgba(11,13,18,0.22)]' : ''
       }`}
     >
@@ -388,7 +388,7 @@ export function Header({
       {menuOpen && (
         <nav
           aria-label="Navegación móvil"
-          className="max-h-[80vh] overflow-y-auto border-t border-gray-200 bg-white px-6 py-3 md:hidden"
+          className="max-h-[80dvh] overflow-y-auto border-t border-gray-200 bg-white px-6 py-3 md:hidden"
         >
           <button
             type="button"

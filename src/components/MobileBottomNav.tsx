@@ -55,7 +55,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Navegación rápida móvil"
-      className="fixed bottom-4 left-1/2 z-40 w-[min(92vw,360px)] -translate-x-1/2 md:hidden"
+      className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] left-1/2 z-40 w-[min(92vw,360px)] -translate-x-1/2 md:hidden"
     >
       <div
         className={`flex items-center justify-between rounded-full border p-1.5 backdrop-blur-lg shadow-[0_18px_40px_-14px_rgba(11,13,18,0.42)] ${

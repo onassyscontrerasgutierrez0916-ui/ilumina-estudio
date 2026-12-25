@@ -482,7 +482,7 @@ export function AdminPanel({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 overflow-y-auto bg-[#070A11] text-[#E2E8F0]"
+          className="fixed inset-0 z-50 overflow-y-auto pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] bg-[#070A11] text-[#E2E8F0]"
         >
           <div
             ref={containerRef}

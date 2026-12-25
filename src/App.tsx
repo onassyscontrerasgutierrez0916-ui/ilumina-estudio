@@ -293,6 +293,9 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = siteTheme;
+    // La barra del navegador toma el color de la cabecera.
+    const surface = getComputedStyle(document.documentElement).getPropertyValue('--site-surface');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', surface.trim());
     try {
       window.localStorage.setItem(SITE_THEME_STORAGE_KEY, siteTheme);
     } catch {
@@ -805,7 +808,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex flex-col theme-canvas">
+      <div className="min-h-svh flex flex-col theme-canvas">
         <PointerTrail />
 
         {/* Top scroll progress bar */}
@@ -1489,7 +1492,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none fixed bottom-22 md:bottom-5 left-1/2 z-50 -translate-x-1/2"
+          className="pointer-events-none fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 left-1/2 z-50 -translate-x-1/2"
         >
           {toastMessage && (
             <div className="animate-settle rounded-full bg-[#0B0D12] px-5 py-2.5 text-sm font-medium text-white shadow-lg whitespace-nowrap">

@@ -124,7 +124,7 @@ export function CartDrawer({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
-          className="fixed inset-0 z-50 flex justify-end bg-[#0F1623]/45 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex justify-end pt-[env(safe-area-inset-top,0px)] bg-[#0F1623]/45 backdrop-blur-[1px]"
           onClick={onClose}
         >
           <motion.aside
@@ -474,7 +474,7 @@ export function CartDrawer({
             </div>
 
             {items.length > 0 && (
-              <div className="border-t border-gray-200 bg-[#FAFAFB] px-6 py-4 space-y-2.5">
+              <div className="border-t border-gray-200 bg-[#FAFAFB] px-6 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] space-y-2.5">
                 <div className="flex items-baseline justify-between text-sm pb-1">
                   <span className="text-[#475467]">Estimado desde</span>
                   <span className="font-display text-lg font-extrabold tabular-nums text-[#0B0D12]">

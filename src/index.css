@@ -156,8 +156,10 @@ html {
   background-color: var(--site-accent);
 }
 
-.theme-accent-bg:hover {
-  background-color: var(--site-accent-hover);
+@media (hover: hover) and (pointer: fine) {
+  .theme-accent-bg:hover {
+    background-color: var(--site-accent-hover);
+  }
 }
 
 .theme-trust-bar {
@@ -254,4 +256,35 @@ h4,
 .admin-panel .grid > * { min-width: 0; }
 @media (max-width: 640px) {
   input:not([type='checkbox']):not([type='radio']), select, textarea { font-size: 16px !important; }
+}
+
+/* ---- Sensación de app en el celular ---- */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+button, a, label, summary, [role="button"] {
+  touch-action: manipulation;
+}
+button, summary, [role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Las ventanas y el carrito no arrastran la página de atrás. */
+.overflow-y-auto {
+  overscroll-behavior: contain;
+}
+@media (pointer: coarse) {
+  /* Menos de 16px hace que el iPhone amplíe la página al escribir. */
+  input, textarea, select {
+    font-size: 16px;
+  }
+  button:active:not(:disabled), a:active {
+    filter: brightness(0.92);
+  }
 }

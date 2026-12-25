@@ -464,6 +464,8 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       camera.position.set(...initPose.pos);
 
       const controls = new OrbitControls(camera, renderer.domElement);
+      // Deslizar hacia arriba o abajo mueve la página; de lado gira; dos dedos acercan.
+      renderer.domElement.style.touchAction = 'pan-y';
       controls.target.set(...initPose.target);
       controls.enableDamping = !isSoftwareGl;
       controls.dampingFactor = 0.07;
