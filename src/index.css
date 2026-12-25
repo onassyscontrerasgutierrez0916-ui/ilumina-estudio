@@ -288,3 +288,11 @@ button, summary, [role="button"] {
     filter: brightness(0.92);
   }
 }
+
+/* Panel en celular: botones fáciles de tocar. */
+@media (pointer: coarse) {
+  .admin-panel button:not(.grid-cols-14 button) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

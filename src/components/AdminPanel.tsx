@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { OrderDesigns } from './OrderDesigns';
 import { PushButton } from './PushButton';
+import { AdminMobileNav } from './AdminMobileNav';
 import { withDesignFiles } from '../lib/designs';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -492,21 +493,25 @@ export function AdminPanel({
             role="dialog"
             aria-modal="true"
             aria-label="Panel de administrador de Ilumina Estudio"
-            className="admin-panel mx-auto max-w-[1280px] 2xl:max-w-[1720px] px-3 py-6 sm:px-6 lg:px-8 space-y-5 focus:outline-none"
+            className="admin-panel mx-auto max-w-[1280px] 2xl:max-w-[1720px] px-3 pt-3 pb-32 sm:py-6 sm:px-6 lg:px-8 space-y-3 sm:space-y-5 focus:outline-none"
           >
             {/* Navigation Pill Bar Card */}
             <nav
               aria-label="Secciones del panel de administrador"
-              className="sticky top-2 z-20 flex items-center justify-between gap-2 sm:gap-3 rounded-2xl border border-[#1E2636] bg-[#0F141F] p-3"
+              className="sticky top-2 z-20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 rounded-2xl border border-[#1E2636] bg-[#0F141F] p-3"
             >
-              <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto sm:flex-wrap">
+              <div className="hidden sm:flex min-w-0 sm:flex-1 items-center gap-2 sm:flex-wrap">
                 {tabs.map((tab) => {
                   const active = activeTab === tab.id;
                   return (
                     <button
                       key={tab.id}
                       type="button"
-                      onClick={() => setActiveTab(tab.id)}
+                      onClick={(event) => {
+                        setActiveTab(tab.id);
+                        event.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest' });
+                      }}
+                      aria-current={active ? 'page' : undefined}
                       className={`h-10 rounded-xl px-4 text-xs font-extrabold tracking-[0.04em] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         active
                           ? 'bg-[#98FF00] text-[#070A11]'
@@ -519,6 +524,7 @@ export function AdminPanel({
                 })}
               </div>
 
+              <div className="flex flex-wrap items-center justify-end gap-2">
               <PushButton />
 
               <button
@@ -537,10 +543,20 @@ export function AdminPanel({
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="sr-only sm:not-sr-only">Cerrar sesión</span>
               </button>
+              </div>
             </nav>
 
+            <AdminMobileNav
+              tabs={tabs}
+              active={activeTab}
+              onSelect={(id) => {
+                setActiveTab(id);
+                containerRef.current?.parentElement?.scrollTo({ top: 0 });
+              }}
+            />
+
             {/* Top Card: VISITAS DIARIAS */}
-            <section className="rounded-2xl border border-[#1E2636] bg-[#0F141F] p-5 sm:p-6">
+            <section className="rounded-2xl border border-[#1E2636] bg-[#0F141F] p-4 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <h2 className="font-display text-sm sm:text-base font-extrabold tracking-[0.06em] uppercase text-white">
@@ -584,7 +600,7 @@ export function AdminPanel({
 
               {/* 14-day Cobalt bar chart */}
               <div
-                className="mt-6 grid h-24 grid-cols-14 items-end gap-1.5"
+                className={`mt-6 grid h-24 grid-cols-14 items-end gap-1.5 ${activeTab === 'estadisticas' ? '' : 'max-sm:hidden'}`}
                 style={{ gridTemplateColumns: 'repeat(14, minmax(0, 1fr))' }}
               >
                 {visitSeries.map((day) => {
@@ -617,7 +633,7 @@ export function AdminPanel({
                 })}
               </div>
 
-              <p className="mt-3 text-xs text-[#64748B]">
+              <p className="max-sm:hidden mt-3 text-xs text-[#64748B]">
                 Visitantes distintos por día (hora de RD). No cuenta tus entradas como administrador.
               </p>
             </section>
@@ -967,8 +983,8 @@ export function AdminPanel({
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-[#1E2636] text-[11px] uppercase tracking-[0.06em] text-[#94A3B8]">
+                  <table className="w-full text-left text-sm max-sm:block">
+                    <thead className="max-sm:hidden border-b border-[#1E2636] text-[11px] uppercase tracking-[0.06em] text-[#94A3B8]">
                       <tr>
                         <th className="py-3 pr-4">Producto</th>
                         <th className="py-3 pr-4">Precio</th>
@@ -976,7 +992,7 @@ export function AdminPanel({
                         <th className="py-3 text-right">Stock</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#1E2636]">
+                    <tbody className="divide-y divide-[#1E2636] max-sm:block">
                       {products.map((product) => {
                         const qty = product.stock ?? 0;
                         const statusText =
@@ -988,8 +1004,8 @@ export function AdminPanel({
                               ? 'text-[#FBBF24]'
                               : 'text-[#98FF00]';
                         return (
-                          <tr key={product.id}>
-                            <td className="py-3 pr-4">
+                          <tr key={product.id} className="max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-3 max-sm:py-3">
+                            <td className="py-3 pr-4 max-sm:w-full max-sm:py-1">
                               <div className="flex items-center gap-3">
                                 <img
                                   src={product.image}
@@ -999,13 +1015,13 @@ export function AdminPanel({
                                 <span className="font-semibold text-white">{product.title}</span>
                               </div>
                             </td>
-                            <td className="py-3 pr-4 tabular-nums text-[#CBD5E1]">
+                            <td className="py-3 pr-4 max-sm:p-0 tabular-nums text-[#CBD5E1]">
                               {product.priceLabel}
                             </td>
-                            <td className={`py-3 pr-4 text-xs font-bold ${statusClass}`}>
+                            <td className={`py-3 pr-4 max-sm:p-0 text-xs font-bold ${statusClass}`}>
                               {statusText}
                             </td>
-                            <td className="py-3 text-right">
+                            <td className="py-3 text-right max-sm:ml-auto max-sm:py-0">
                               <div className="inline-flex items-center gap-2 rounded-xl border border-[#2A354A] bg-[#182030] p-1">
                                 <button
                                   type="button"
@@ -1119,7 +1135,7 @@ export function AdminPanel({
               <div className="grid gap-5 lg:grid-cols-12">
                 <form
                   onSubmit={handleCreateManualOrder}
-                  className="lg:col-span-4 h-fit rounded-2xl border border-[#1E2636] bg-[#0F141F] p-5 space-y-3.5"
+                  className="order-last lg:order-none lg:col-span-4 h-fit rounded-2xl border border-[#1E2636] bg-[#0F141F] p-5 space-y-3.5"
                 >
                   <h3 className="font-display text-base font-bold text-white">Registrar pedido</h3>
                   <div>
@@ -1441,7 +1457,7 @@ export function AdminPanel({
                             <p className="mt-1.5 text-[11px] text-[#64748B]">{order.createdAt}</p>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                             <button
                               type="button"
                               disabled={isExporting}
