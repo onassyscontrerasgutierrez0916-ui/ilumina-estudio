@@ -393,7 +393,7 @@ export function Studio3DSection({
         {/* Spacious, frameless side-by-side layout */}
         <div className="grid gap-8 lg:grid-cols-12 items-start">
           {/* LEFT: Transparent 3D product floating directly on page surface */}
-          <div className="lg:col-span-7 lg:sticky lg:top-24">
+          <div className="min-w-0 lg:col-span-7 lg:sticky lg:top-24">
             <div
               className={`relative h-[380px] sm:h-[500px] 2xl:h-[min(720px,74vh)] w-full rounded-[28px] transition-colors ${
                 isDragOver ? 'border-2 border-dashed border-[#D1116B] bg-[#D1116B]/8' : ''
@@ -554,7 +554,7 @@ export function Studio3DSection({
           </div>
 
           {/* RIGHT: Guided, ultra-intuitive 1-2-3 Customizer Card */}
-          <div className="lg:col-span-5 rounded-3xl border theme-card p-5 sm:p-6 shadow-[0_12px_36px_-22px_rgba(11,13,18,0.18)] space-y-6">
+          <div className="min-w-0 lg:col-span-5 rounded-3xl border theme-card p-5 sm:p-6 shadow-[0_12px_36px_-22px_rgba(11,13,18,0.18)] space-y-6">
             {/* Step 1: Choose vessel */}
             <div>
               <p className="mb-2.5 flex items-center gap-2 text-xs font-extrabold theme-text">
