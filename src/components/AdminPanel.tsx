@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { OrderDesigns } from './OrderDesigns';
-import { PushButton } from './PushButton';
+import { PushSetting } from './PushSetting';
 import { AdminMobileNav } from './AdminMobileNav';
 import { withDesignFiles } from '../lib/designs';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
@@ -14,6 +14,7 @@ import {
   Minus,
   Pencil,
   Plus,
+  RefreshCw,
   RotateCcw,
   Star,
   Tag,
@@ -133,7 +134,10 @@ export function AdminPanel({
   onUpdateSettings,
   onUpdateHeroImages,
 }: AdminPanelProps) {
-  const [activeTab, setActiveTab] = useState<AdminTab>('productos');
+  const [activeTab, setActiveTab] = useState<AdminTab>(
+    () => (window.sessionStorage.getItem('ilumina_admin_tab') as AdminTab | null) ?? 'productos'
+  );
+  useEffect(() => window.sessionStorage.setItem('ilumina_admin_tab', activeTab), [activeTab]);
   const [uploadingHeroSlot, setUploadingHeroSlot] = useState<keyof HeroImagesConfig | null>(null);
   const [heroError, setHeroError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -525,7 +529,14 @@ export function AdminPanel({
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-2">
-              <PushButton />
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#2A354A] bg-[#182030] px-4 text-xs font-bold text-white transition-[background-color,transform] duration-100 ease-out hover:bg-[#232E44] active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Actualizar</span>
+              </button>
 
               <button
                 type="button"
@@ -2105,6 +2116,8 @@ export function AdminPanel({
             {/* TAB: AJUSTES */}
             {activeTab === 'ajustes' && (
               <div className="space-y-5">
+                <PushSetting />
+
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-[#1E2636] bg-[#0F141F] px-6 py-4">
                   <div className="flex items-center gap-3">
                     <ImageIcon className="h-4 w-4 text-[#98FF00] shrink-0" aria-hidden="true" />
