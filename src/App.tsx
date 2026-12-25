@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { deleteDesigns } from './lib/designs';
+import { disablePush, setHomeScreenIcon } from './lib/push';
 import { AdminLoginModal, type AdminAuthMode } from './components/AdminLoginModal';
 import { AdminPanel } from './components/AdminPanel';
 import { CartDrawer } from './components/CartDrawer';
@@ -793,6 +794,8 @@ export default function App() {
     setToastMessage(mode === 'claimed' ? 'Acceso autorizado' : 'Bienvenido al panel');
   };
 
+  useEffect(() => setHomeScreenIcon(settings.logoUrl), [settings.logoUrl]);
+
   // Ver la tienda no cierra la sesión.
   const handleCloseAdmin = () => {
     window.localStorage.removeItem('ilumina_admin_open');
@@ -803,7 +806,8 @@ export default function App() {
   const handleLogoutAdmin = () => {
     handleCloseAdmin();
     setAdminToken(null);
-    supabase.auth.signOut({ scope: 'local' });
+    // Un dispositivo sin sesión deja de recibir pedidos.
+    disablePush().finally(() => supabase.auth.signOut({ scope: 'local' }));
   };
 
   return (

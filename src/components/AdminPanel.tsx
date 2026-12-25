@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { OrderDesigns } from './OrderDesigns';
+import { PushButton } from './PushButton';
 import { withDesignFiles } from '../lib/designs';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -517,6 +518,8 @@ export function AdminPanel({
                   );
                 })}
               </div>
+
+              <PushButton />
 
               <button
                 type="button"
