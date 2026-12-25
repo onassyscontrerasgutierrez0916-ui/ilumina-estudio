@@ -128,6 +128,9 @@ export function Studio3DSection({
   });
   const [autoRotate, setAutoRotate] = useState<boolean>(false);
   const [zoomLevel, setZoomLevel] = useState<number>(68);
+  // En el celular el visor deja pasar el dedo hasta que el cliente pida moverlo.
+  const [touchMove, setTouchMove] = useState<boolean>(false);
+  const touchOff = touchMove ? '' : 'pointer-coarse:pointer-events-none';
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
   const [isOrdering, setIsOrdering] = useState<boolean>(false);
 
@@ -396,6 +399,7 @@ export function Studio3DSection({
                 isDragOver ? 'border-2 border-dashed border-[#D1116B] bg-[#D1116B]/8' : ''
               }`}
             >
+              <div className={`h-full w-full ${touchOff}`}>
               <Studio3DViewer
                 ref={viewerRef}
                 vesselId={vesselId}
@@ -411,11 +415,21 @@ export function Studio3DSection({
                 onUserInteract={() => setAutoRotate(false)}
                 onZoomChange={(norm) => setZoomLevel(Math.round(norm * 100))}
               />
+              </div>
+
+              <button
+                type="button"
+                aria-pressed={touchMove}
+                onClick={() => setTouchMove((on) => !on)}
+                className="hidden pointer-coarse:block absolute left-2 bottom-2 z-10 rounded-full bg-[#0B0D12] px-3.5 py-2 text-xs font-bold text-white shadow-md"
+              >
+                {touchMove ? 'Listo' : 'Mover con el dedo'}
+              </button>
 
               {/* Vertical zoom slider rail (+ closer / − farther) */}
               <div
                 aria-label="Control vertical de acercamiento"
-                className={`absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-10 flex flex-col items-center gap-2 rounded-full border py-2 px-1.5 shadow-sm ${
+                className={`${touchMove ? '' : 'pointer-coarse:hidden'} absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-10 flex flex-col items-center gap-2 rounded-full border py-2 px-1.5 shadow-sm ${
                   isDarkPage
                     ? 'border-white/15 bg-[#121723]/88 text-white'
                     : 'border-gray-200/90 bg-white/92 text-[#0B0D12]'
