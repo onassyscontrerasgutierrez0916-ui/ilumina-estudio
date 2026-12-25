@@ -13,6 +13,7 @@ import {
   Youtube,
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
+import { deleteDesigns } from './lib/designs';
 import { AdminLoginModal, type AdminAuthMode } from './components/AdminLoginModal';
 import { AdminPanel } from './components/AdminPanel';
 import { CartDrawer } from './components/CartDrawer';
@@ -373,7 +374,7 @@ export default function App() {
       .then(({ data }) => {
         if (data) setOrders(data.map((row) => row.data as StoreOrder));
       });
-  }, [adminToken]);
+  }, [adminToken, adminOpen]);
 
   useEffect(() => {
     try {
@@ -608,6 +609,7 @@ export default function App() {
   };
 
   const handleDeleteOrder = (id: string) => {
+    deleteDesigns(orders.find((order) => order.id === id)?.designs ?? []);
     setOrders((prev) => prev.filter((order) => order.id !== id));
     supabase.from('orders').delete().eq('id', id).then(({ error }) => {
       if (error) setToastMessage('No se pudo eliminar en la nube');
@@ -633,6 +635,7 @@ export default function App() {
       status: 'pendiente',
       createdAt: formatRdTimestamp(new Date()),
       designSpecs,
+      designs: items.flatMap((item) => (item.design ? [item.design] : [])),
     };
     setOrders((prev) => [newOrder, ...prev]);
     saveOrder(newOrder);

@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { OrderDesigns } from './OrderDesigns';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -1176,6 +1177,7 @@ export function AdminPanel({
                               </pre>
                             </details>
                           )}
+                          <OrderDesigns designs={order.designs} />
                           <p className="mt-1 text-[11px] text-[#64748B]">{order.createdAt}</p>
                         </div>
 
@@ -1243,6 +1245,7 @@ export function AdminPanel({
                           <p className="text-sm font-bold text-white">{order.customerName}</p>
                           <p className="text-xs text-[#94A3B8]">{order.itemsSummary}</p>
                           <p className="text-[11px] text-[#64748B] mt-0.5">{order.createdAt}</p>
+                          <OrderDesigns designs={order.designs} />
                         </div>
                         <div className="flex items-center gap-3">
                           <span className="font-display text-base font-extrabold tabular-nums text-[#98FF00]">

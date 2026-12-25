@@ -28,16 +28,20 @@ function isDarkColor(hex: string): boolean {
  */
 export function drawSublimationCanvas(
   canvas: HTMLCanvasElement,
-  options: SublimationDrawOptions
+  options: SublimationDrawOptions,
+  /** 1 = vista en pantalla; 2 = archivo de impresión al doble de resolución. */
+  scale = 1
 ): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const W = canvas.width;
-  const H = canvas.height;
+  const W = canvas.width / scale;
+  const H = canvas.height / scale;
 
   // 1. Clear to transparent so unprinted areas reveal the true PBR porcelain/steel body seamlessly
   ctx.save();
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
   ctx.clearRect(0, 0, W, H);
   const isDark = isDarkColor(options.baseColor);
 
@@ -111,8 +115,8 @@ export function drawSublimationCanvas(
     ctx.shadowColor = isDarkColor(options.textOverlay.color)
       ? 'rgba(255,255,255,0.45)'
       : 'rgba(11,13,18,0.45)';
-    ctx.shadowBlur = options.image ? 18 : 6;
-    ctx.shadowOffsetY = 2;
+    ctx.shadowBlur = (options.image ? 18 : 6) * scale;
+    ctx.shadowOffsetY = 2 * scale;
 
     ctx.fillStyle = options.textOverlay.color;
     ctx.fillText(trimmedText, tx, ty, W * 0.5);

@@ -1,3 +1,4 @@
+import { uploadDesign } from '../lib/designs';
 import {
   type ChangeEvent,
   type DragEvent,
@@ -230,7 +231,7 @@ export function Studio3DSection({
     document.body.appendChild(link);
     link.click();
     link.remove();
-    onNotify?.('Arte plano PNG descargado (2048×1024 listo para impresión)');
+    onNotify?.('Arte plano PNG descargado (4096×2048 listo para impresión)');
   };
 
   const handleOrderDesign = async () => {
@@ -253,7 +254,7 @@ export function Studio3DSection({
       const fitLabel = photoTransform.fit === 'cover' ? 'Llenar área' : 'Mostrar completa';
       const specLines = [
         `Producto: ${currentVessel.label} (${currentVessel.capacity})`,
-        `Área de impresión: ${currentVessel.printAreaLabel} (2048×1024 px PNG)`,
+        `Área de impresión: ${currentVessel.printAreaLabel} (4096×2048 px PNG)`,
         `Color base: ${baseLabel} (${baseColor})`,
         `Asa / Interior / Tapa: ${accentLabel} (${accentColor})`,
         `Acabado: ${finishLabel}`,
@@ -278,7 +279,19 @@ export function Studio3DSection({
       if (photoFileName) noteParts.push(`Foto: ${photoFileName}`);
       if (textOverlay.text.trim()) noteParts.push(`Texto: "${textOverlay.text.trim()}"`);
 
+      let design;
+      try {
+        design = await uploadDesign(`${currentVessel.label} · ${finishLabel}`, {
+          art: printFileDataUrl,
+          preview: rawSnapshot,
+          photo: photoThumb,
+        });
+      } catch {
+        onNotify?.('No se pudo subir tu diseño en alta calidad. Envía también la foto por WhatsApp.');
+      }
+
       const item: CartItem = {
+        design,
         id: `studio3d-${vesselId}-${Date.now()}`,
         productId: currentVessel.productId,
         productTitle: `${currentVessel.label} (Estudio 3D)`,

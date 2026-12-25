@@ -39,7 +39,15 @@ export interface PreloadedDesign {
   previewDataUrl: string | null;
 }
 
+export interface OrderDesign {
+  title: string;
+  art: string | null;
+  preview: string | null;
+  photo: string | null;
+}
+
 export interface CartItem {
+  design?: OrderDesign;
   id: string;
   productId: ProductId;
   productTitle: string;
@@ -60,6 +68,7 @@ export interface CartItem {
 export type OrderStatus = 'pendiente' | 'en_proceso' | 'completado';
 
 export interface StoreOrder {
+  designs?: OrderDesign[];
   id: string;
   createdAt: string;
   customerName: string;

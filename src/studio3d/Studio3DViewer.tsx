@@ -118,6 +118,9 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       requestRender: () => void;
     } | null>(null);
 
+    const drawOptionsRef = useRef({ vesselId, baseColor, image: photoImage, photoTransform, textOverlay });
+    drawOptionsRef.current = { vesselId, baseColor, image: photoImage, photoTransform, textOverlay };
+
     const onUserInteractRef = useRef(onUserInteract);
     onUserInteractRef.current = onUserInteract;
     const onZoomChangeRef = useRef(onZoomChange);
@@ -128,18 +131,30 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       captureSnapshot: () => {
         const engine = engineRef.current;
         if (!engine) return null;
-        engine.renderer.render(engine.scene, engine.camera);
+        const { renderer, scene, camera } = engine;
+        const ratio = renderer.getPixelRatio();
+        const canvas = renderer.domElement;
         try {
-          return engine.renderer.domElement.toDataURL('image/png');
+          // Renderiza en grande (2400 px el lado mayor) solo para la descarga.
+          renderer.setPixelRatio(2400 / Math.max(1, canvas.clientWidth, canvas.clientHeight));
+          renderer.render(scene, camera);
+          return canvas.toDataURL('image/png');
         } catch {
           return null;
+        } finally {
+          renderer.setPixelRatio(ratio);
+          renderer.render(scene, camera);
         }
       },
       capturePrintTexture: () => {
         const engine = engineRef.current;
         if (!engine) return null;
         try {
-          return engine.wrapCanvas.toDataURL('image/png');
+          const print = document.createElement('canvas');
+          print.width = WRAP_CANVAS_WIDTH * 2;
+          print.height = WRAP_CANVAS_HEIGHT * 2;
+          drawSublimationCanvas(print, drawOptionsRef.current, 2);
+          return print.toDataURL('image/png');
         } catch {
           return null;
         }
