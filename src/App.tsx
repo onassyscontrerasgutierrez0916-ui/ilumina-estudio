@@ -37,6 +37,7 @@ import { Studio3DSection } from './components/Studio3DSection';
 import { DEFAULT_SETTINGS, ORDER_STEPS, PRODUCTS, TRUST_ITEMS } from './data/iluminaData';
 import { sanitizeLogoUrl } from './utils/imageCompress';
 import { getEffectiveOffer } from './utils/productTheme';
+import { applyPromo } from './utils/promo';
 import {
   loadSavedTheme,
   SITE_THEMES,
@@ -179,6 +180,8 @@ function loadSavedSettings(): StoreSettings {
           ? parsed.deliveryNote
           : DEFAULT_SETTINGS.deliveryNote,
       logoUrl: sanitizeLogoUrl(parsed.logoUrl),
+      promoEnabled: parsed.promoEnabled === true,
+      promoPct: Number(parsed.promoPct) || 0,
       logoHeight:
         typeof (parsed.logoHeight ?? parsed.logoSize) === 'number'
           ? Math.min(60, Math.max(28, Math.round(parsed.logoHeight ?? parsed.logoSize)))
@@ -329,6 +332,8 @@ export default function App() {
                 ? remote.deliveryNote
                 : DEFAULT_SETTINGS.deliveryNote,
             logoUrl: sanitizeLogoUrl(remote.logoUrl),
+            promoEnabled: remote.promoEnabled === true,
+            promoPct: Number(remote.promoPct) || 0,
             logoHeight:
         typeof (remote.logoHeight ?? remote.logoSize) === 'number'
           ? Math.min(60, Math.max(28, Math.round((remote.logoHeight ?? remote.logoSize)!)))
@@ -509,8 +514,11 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
+  // La tienda ve los precios con rebaja; el panel edita los originales.
+  const shopProducts = applyPromo(products, settings);
+
   const activeDetailProduct = detailProductId
-    ? products.find((item) => item.id === detailProductId) ?? null
+    ? shopProducts.find((item) => item.id === detailProductId) ?? null
     : null;
 
   const openProductDetail = (productId: ProductId) => {
@@ -826,7 +834,7 @@ export default function App() {
         />
 
         <Header
-          products={products}
+          products={shopProducts}
           cartCount={cart.length}
           siteTheme={siteTheme}
           logoUrl={settings.logoUrl}
@@ -1045,7 +1053,7 @@ export default function App() {
                   className="lg:col-span-7"
                 >
                   <HeroShowcase
-                    products={products}
+                    products={shopProducts}
                     heroImages={heroImages}
                     scrollProgress={heroScrollProgress}
                     onSelectProduct={(id) => openProductDetail(id)}
@@ -1100,7 +1108,7 @@ export default function App() {
             zIndexClass="z-10"
           >
             <ProductCatalogSection
-              products={products}
+              products={shopProducts}
               favorites={favorites}
               externalFilter={externalCatalogFilter}
               onActiveFilterChange={(filter) => {
@@ -1402,7 +1410,7 @@ export default function App() {
 
         <QuoteModal
           open={quoteModalOpen}
-          products={products}
+          products={shopProducts}
           initialProductId={quoteProductId}
           preloadedDesign={preloadedDesign}
           onClose={() => {

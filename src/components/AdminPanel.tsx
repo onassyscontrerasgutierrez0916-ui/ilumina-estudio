@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase';
 import { OrderDesigns } from './OrderDesigns';
 import { PushSetting } from './PushSetting';
 import { AdminMobileNav } from './AdminMobileNav';
+import { MinPriceField, PromoSettings } from './PromoControls';
 import { withDesignFiles } from '../lib/designs';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -383,6 +384,7 @@ export function AdminPanel({
       priceFrom: Math.round(numericPrice),
       priceLabel: `RD$${Math.round(numericPrice).toLocaleString('es-DO')}`,
       offerPrice: existing?.offerPrice ?? null,
+      precioMinimo: existing?.precioMinimo ?? null,
       stock: numericStock,
       colorHex,
       image: imageDataUrl,
@@ -1073,9 +1075,9 @@ export function AdminPanel({
                   Ofertas y descuentos
                 </h3>
                 <p className="text-xs text-[#94A3B8] mb-5">
-                  Define un precio de oferta en RD$ menor al precio normal para resaltarlo en la
-                  tienda.
+                  Pon el precio mínimo que aceptas en cada producto. Ninguna rebaja bajará de ahí.
                 </p>
+                <PromoSettings settings={settings} onChange={onUpdateSettings} />
 
                 <div className="grid gap-3 md:grid-cols-2">
                   {products.map((product) => {
@@ -1107,7 +1109,8 @@ export function AdminPanel({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <MinPriceField product={product} settings={settings} onChange={onUpdateProduct} />
                           <input
                             type="number"
                             min="0"

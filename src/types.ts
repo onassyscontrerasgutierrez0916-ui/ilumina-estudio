@@ -10,6 +10,8 @@ export interface ProductItem {
   priceFrom: number;
   priceLabel: string;
   offerPrice?: number | null;
+  /** Ningún descuento baja de este precio. */
+  precioMinimo?: number | null;
   stock: number;
   colorHex: string;
   image: string;
@@ -107,6 +109,8 @@ export interface StoreOrder {
 }
 
 export interface StoreSettings {
+  promoEnabled?: boolean;
+  promoPct?: number;
   whatsappNumber: string;
   storeName: string;
   deliveryNote: string;
