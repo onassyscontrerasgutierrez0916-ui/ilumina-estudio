@@ -36,6 +36,15 @@ export function PromoSettings({
           className={`${field} w-20`}
         />
       </label>
+      <label className="flex min-h-10 w-full items-center gap-2.5 text-sm font-bold text-white cursor-pointer">
+        <input
+          type="checkbox"
+          checked={settings.ruletaEnabled !== false}
+          onChange={(e) => onChange({ ...settings, ruletaEnabled: e.target.checked })}
+          className="h-5 w-5 accent-[#98FF00]"
+        />
+        Ruleta de ofertas (5, 10 o 15% por 1 hora en los 10 más caros)
+      </label>
       <p className="w-full text-[11px] text-[#94A3B8]">Solo se aplica a productos con precio mínimo.</p>
     </div>
   );

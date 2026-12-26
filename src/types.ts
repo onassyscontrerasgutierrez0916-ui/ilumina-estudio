@@ -54,6 +54,9 @@ export interface DesignAngleView {
 }
 
 export interface CartItem {
+  /** Precio de ruleta: vence a esta hora y vuelve a basePrice. */
+  promoUntil?: number;
+  basePrice?: number;
   design?: OrderDesign;
   id: string;
   productId: ProductId;
@@ -110,6 +113,7 @@ export interface StoreOrder {
 
 export interface StoreSettings {
   promoEnabled?: boolean;
+  ruletaEnabled?: boolean;
   promoPct?: number;
   whatsappNumber: string;
   storeName: string;

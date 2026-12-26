@@ -15,6 +15,8 @@ import {
 import { supabase } from './lib/supabase';
 import { deleteDesigns } from './lib/designs';
 import { flyToCart } from './lib/flyToCart';
+import { readSpin, type Spin } from './lib/ruleta';
+import { Ruleta } from './components/Ruleta';
 import { disablePush, setHomeScreenIcon } from './lib/push';
 import { AdminLoginModal, type AdminAuthMode } from './components/AdminLoginModal';
 import { AdminPanel } from './components/AdminPanel';
@@ -181,6 +183,7 @@ function loadSavedSettings(): StoreSettings {
           : DEFAULT_SETTINGS.deliveryNote,
       logoUrl: sanitizeLogoUrl(parsed.logoUrl),
       promoEnabled: parsed.promoEnabled === true,
+      ruletaEnabled: parsed.ruletaEnabled !== false,
       promoPct: Number(parsed.promoPct) || 0,
       logoHeight:
         typeof (parsed.logoHeight ?? parsed.logoSize) === 'number'
@@ -333,6 +336,7 @@ export default function App() {
                 : DEFAULT_SETTINGS.deliveryNote,
             logoUrl: sanitizeLogoUrl(remote.logoUrl),
             promoEnabled: remote.promoEnabled === true,
+            ruletaEnabled: remote.ruletaEnabled !== false,
             promoPct: Number(remote.promoPct) || 0,
             logoHeight:
         typeof (remote.logoHeight ?? remote.logoSize) === 'number'
@@ -345,6 +349,14 @@ export default function App() {
       setRemoteReady(true);
     });
   }, []);
+
+  const [spin, setSpin] = useState<Spin | null>(() => readSpin());
+  // Al vencer la hora se vuelven a calcular los precios.
+  useEffect(() => {
+    if (!spin || spin.expiresAt <= Date.now()) return;
+    const id = window.setTimeout(() => setSpin({ ...spin }), spin.expiresAt - Date.now() + 50);
+    return () => window.clearTimeout(id);
+  }, [spin]);
 
   // El dispositivo que ya entró con la contraseña sigue dentro al volver a abrir la web.
   useEffect(() => {
@@ -515,7 +527,25 @@ export default function App() {
   }, [toastMessage]);
 
   // La tienda ve los precios con rebaja; el panel edita los originales.
-  const shopProducts = applyPromo(products, settings);
+  const ruletaOn = settings.ruletaEnabled !== false;
+  const wheel = ruletaOn && spin && spin.expiresAt > Date.now() ? spin : null;
+  const shopProducts = applyPromo(products, settings, wheel?.pct);
+  const regularProducts = applyPromo(products, settings);
+  // Marca en el carrito lo que lleva precio de ruleta, para revertirlo al vencer.
+  const withWheel = (item: CartItem): CartItem => {
+    const regular = regularProducts.find((p) => p.id === item.productId);
+    const discounted = shopProducts.find((p) => p.id === item.productId);
+    if (!wheel || !regular || !discounted) return item;
+    const basePrice = getEffectiveOffer(regular).price;
+    return getEffectiveOffer(discounted).price < basePrice
+      ? { ...item, basePrice, promoUntil: wheel.expiresAt }
+      : item;
+  };
+  const pricedCart = cart.map((item) =>
+    item.promoUntil && item.promoUntil <= Date.now()
+      ? { ...item, priceFrom: item.basePrice ?? item.priceFrom }
+      : item
+  );
 
   const activeDetailProduct = detailProductId
     ? shopProducts.find((item) => item.id === detailProductId) ?? null
@@ -553,7 +583,7 @@ export default function App() {
     };
     // El carrito no se abre solo: la foto vuela hacia él y el cliente sigue mirando.
     flyToCart(product.image);
-    setCart((prev) => [newItem, ...prev]);
+    setCart((prev) => [withWheel(newItem), ...prev]);
     setToastMessage(`Agregado: ${product.title}`);
   };
 
@@ -569,7 +599,8 @@ export default function App() {
   const handleAddToCart = (item: CartItem) => {
     const image = item.previewDataUrl ?? products.find((p) => p.id === item.productId)?.image;
     flyToCart(image);
-    setCart((prev) => [item, ...prev]);
+    const priced = withWheel(item);
+    setCart((prev) => [priced, ...prev]);
     setQuoteModalOpen(false);
     setDetailProductId(null);
     setPreloadedDesign(null);
@@ -1422,7 +1453,7 @@ export default function App() {
 
         <CartDrawer
           open={cartOpen}
-          items={cart}
+          items={pricedCart}
           productImages={Object.fromEntries(products.map((p) => [p.id, p.image]))}
           whatsappNumber={settings.whatsappNumber}
           onClose={() => setCartOpen(false)}
@@ -1473,6 +1504,8 @@ export default function App() {
           siteTheme={siteTheme}
           onClose={() => setMobilePreviewOpen(false)}
         />
+
+      {ruletaOn && !adminOpen && !cartOpen && <Ruleta spin={spin} onWin={setSpin} />}
 
         <MobileBottomNav
           activeTab={
