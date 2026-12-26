@@ -65,3 +65,14 @@ export function setHomeScreenIcon(logoUrl: string | null | undefined) {
   };
   image.src = logoUrl;
 }
+
+/** Pide al servidor un aviso de prueba solo para este dispositivo. */
+export async function sendTestPush() {
+  const subscription = await currentSubscription();
+  if (!subscription) throw new Error('Este teléfono no está registrado. Apaga y enciende los avisos.');
+  const { data, error } = await supabase.functions.invoke('avisar-pedido', {
+    body: { endpoint: subscription.endpoint },
+  });
+  if (error) throw new Error('No se pudo enviar. Cierra sesión, entra otra vez e inténtalo.');
+  if (!data?.sent) throw new Error('El registro venció. Apaga y enciende los avisos.');
+}
