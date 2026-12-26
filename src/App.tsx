@@ -1502,7 +1502,7 @@ export default function App() {
           aria-live="polite"
           className="pointer-events-none fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 left-1/2 z-50 -translate-x-1/2"
         >
-          {toastMessage && (
+          {toastMessage && !cartOpen && (
             <div className="animate-settle rounded-full bg-[#0B0D12] px-5 py-2.5 text-sm font-medium text-white shadow-lg whitespace-nowrap">
               {toastMessage}
             </div>
