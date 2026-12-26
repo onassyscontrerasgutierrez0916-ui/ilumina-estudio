@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { deleteDesigns } from './lib/designs';
+import { flyToCart } from './lib/flyToCart';
 import { disablePush, setHomeScreenIcon } from './lib/push';
 import { AdminLoginModal, type AdminAuthMode } from './components/AdminLoginModal';
 import { AdminPanel } from './components/AdminPanel';
@@ -542,8 +543,9 @@ export default function App() {
       previewDataUrl: null,
       notes: '',
     };
+    // Primero vuela la foto y luego se abre el carrito.
+    flyToCart(product.image).then(() => setCartOpen(true));
     setCart((prev) => [newItem, ...prev]);
-    setCartOpen(true);
     setToastMessage(`Agregado: ${product.title}`);
   };
 
@@ -557,11 +559,12 @@ export default function App() {
   };
 
   const handleAddToCart = (item: CartItem) => {
+    const image = item.previewDataUrl ?? products.find((p) => p.id === item.productId)?.image;
+    flyToCart(image).then(() => setCartOpen(true));
     setCart((prev) => [item, ...prev]);
     setQuoteModalOpen(false);
     setDetailProductId(null);
     setPreloadedDesign(null);
-    setCartOpen(true);
     setToastMessage(`Agregado: ${item.productTitle}`);
   };
 

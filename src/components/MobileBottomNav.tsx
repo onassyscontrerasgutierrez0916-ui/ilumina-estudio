@@ -73,6 +73,7 @@ export function MobileBottomNav({
               type="button"
               onClick={item.onClick}
               aria-label={item.label}
+              data-cart-target={item.id === 'carrito' ? '' : undefined}
               aria-current={isActive ? 'page' : undefined}
               className={`relative flex h-12 flex-1 items-center justify-center rounded-full transition-colors cursor-pointer ${
                 isActive
