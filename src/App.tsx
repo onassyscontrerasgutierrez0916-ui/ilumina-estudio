@@ -1415,6 +1415,7 @@ export default function App() {
         <CartDrawer
           open={cartOpen}
           items={cart}
+          productImages={Object.fromEntries(products.map((p) => [p.id, p.image]))}
           whatsappNumber={settings.whatsappNumber}
           onClose={() => setCartOpen(false)}
           onUpdateQty={handleUpdateQty}

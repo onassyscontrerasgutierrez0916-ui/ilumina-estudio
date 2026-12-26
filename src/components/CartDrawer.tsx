@@ -9,6 +9,8 @@ interface CartDrawerProps {
   open: boolean;
   items: CartItem[];
   whatsappNumber?: string;
+  /** Foto de catálogo de cada producto, por id. */
+  productImages?: Record<string, string | null | undefined>;
   onClose: () => void;
   onUpdateQty: (id: string, delta: number) => void;
   onRemove: (id: string) => void;
@@ -27,7 +29,9 @@ export function CartDrawer({
   onClear,
   onAddNew,
   onRecordOrder,
+  productImages,
 }: CartDrawerProps) {
+  const [zoomed, setZoomed] = useState<{ src: string; title: string } | null>(null);
   const [customerName, setCustomerName] = useState('');
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
   const drawerRef = useRef<HTMLElement | null>(null);
@@ -116,6 +120,19 @@ export function CartDrawer({
   };
 
   return (
+    <>
+    {open && zoomed && (
+      <button
+        type="button"
+        onClick={() => setZoomed(null)}
+        aria-label="Cerrar imagen"
+        className="fixed inset-0 z-[90] flex flex-col items-center justify-center gap-3 bg-black/85 p-5 cursor-zoom-out"
+      >
+        <img src={zoomed.src} alt={zoomed.title} className="max-h-[75dvh] max-w-full rounded-2xl bg-white object-contain" />
+        <span className="text-sm font-semibold text-white">{zoomed.title}</span>
+        <span className="text-xs text-white/70">Toca para cerrar</span>
+      </button>
+    )}
     <AnimatePresence>
       {open && (
         <motion.div
@@ -194,15 +211,27 @@ export function CartDrawer({
                       className="rounded-xl border border-gray-200 bg-[#FAFAFB] p-4"
                     >
                       <div className="flex items-start gap-3">
-                        {item.previewDataUrl ? (
-                          <img
-                            src={item.previewDataUrl}
-                            alt={item.fileName || item.productTitle}
-                            className="h-14 w-14 rounded-lg border border-gray-200 bg-white object-contain shrink-0"
-                          />
+                        {(item.previewDataUrl ?? productImages?.[item.productId]) ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setZoomed({
+                                src: (item.previewDataUrl ?? productImages?.[item.productId])!,
+                                title: item.productTitle,
+                              })
+                            }
+                            aria-label={`Ver imagen de ${item.productTitle}`}
+                            className="shrink-0 cursor-zoom-in transition-transform duration-100 active:scale-95"
+                          >
+                            <img
+                              src={(item.previewDataUrl ?? productImages?.[item.productId])!}
+                              alt={item.productTitle}
+                              className="h-20 w-20 rounded-lg border border-gray-200 bg-white object-cover"
+                            />
+                          </button>
                         ) : (
                           <div
-                            className="flex h-14 w-14 items-center justify-center rounded-lg shrink-0 text-[#0F1623]"
+                            className="flex h-20 w-20 items-center justify-center rounded-lg shrink-0 text-[#0F1623]"
                             style={{ backgroundColor: item.colorHex }}
                           >
                             <FileText className="h-5 w-5" aria-hidden="true" />
@@ -541,5 +570,6 @@ export function CartDrawer({
         </motion.div>
       )}
     </AnimatePresence>
+    </>
   );
 }
