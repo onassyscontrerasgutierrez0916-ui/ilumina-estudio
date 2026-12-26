@@ -543,8 +543,8 @@ export default function App() {
       previewDataUrl: null,
       notes: '',
     };
-    // Primero vuela la foto y luego se abre el carrito.
-    flyToCart(product.image).then(() => setCartOpen(true));
+    // El carrito no se abre solo: la foto vuela hacia él y el cliente sigue mirando.
+    flyToCart(product.image);
     setCart((prev) => [newItem, ...prev]);
     setToastMessage(`Agregado: ${product.title}`);
   };
@@ -560,7 +560,7 @@ export default function App() {
 
   const handleAddToCart = (item: CartItem) => {
     const image = item.previewDataUrl ?? products.find((p) => p.id === item.productId)?.image;
-    flyToCart(image).then(() => setCartOpen(true));
+    flyToCart(image);
     setCart((prev) => [item, ...prev]);
     setQuoteModalOpen(false);
     setDetailProductId(null);

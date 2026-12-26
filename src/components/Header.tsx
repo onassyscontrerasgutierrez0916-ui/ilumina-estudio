@@ -365,7 +365,7 @@ export function Header({
             type="button"
             onClick={onOpenCart}
             data-cart-target
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0B0D12] pl-3.5 sm:pl-4 pr-1.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#1E2430] whitespace-nowrap shrink-0 cursor-pointer border border-white/10"
+            className="hidden md:inline-flex h-10 items-center gap-2 rounded-full bg-[#0B0D12] pl-3.5 sm:pl-4 pr-1.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#1E2430] whitespace-nowrap shrink-0 cursor-pointer border border-white/10"
           >
             <span className="hidden sm:inline">Ver carrito</span>
             <ShoppingCart className="h-4 w-4 text-white/90" aria-hidden="true" />
