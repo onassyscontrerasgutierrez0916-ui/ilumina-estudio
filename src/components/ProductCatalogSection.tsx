@@ -98,7 +98,11 @@ export function ProductCatalogSection({
     } else if (activeFilter === 'favoritos') {
       filtered = products.filter((p) => favorites.includes(p.id));
     } else if (activeFilter === 'popular') {
-      const marked = products.filter((p) => p.featured);
+      // Las ofertas salen primero, aunque no estén marcadas como destacadas.
+      const onSale = (p: ProductItem) => getEffectiveOffer(p).hasOffer;
+      const marked = products
+        .filter((p) => p.featured || onSale(p))
+        .sort((a, b) => Number(onSale(b)) - Number(onSale(a)));
       filtered = marked.length > 0 ? marked : products.slice(0, 6);
       if (showAll) filtered = products;
     } else if (activeFilter === 'prendas') {
@@ -474,7 +478,7 @@ export function ProductCatalogSection({
 
                       {/* Offer discount pill (-10% / Oferta) or technique badge */}
                       {eff.hasOffer ? (
-                        <span className="pointer-events-none absolute top-2 right-2 sm:top-3 sm:right-3 rounded-full bg-[#D1116B] px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] font-extrabold tracking-[0.03em] tabular-nums text-white shadow-xs">
+                        <span className="pointer-events-none absolute top-2 right-2 sm:top-3 sm:right-3 rounded-full bg-[#D1116B] px-2.5 py-1 sm:px-3 sm:py-1.5 text-sm sm:text-base font-extrabold tracking-[0.03em] tabular-nums text-white shadow-xs">
                           {discountPct !== null && discountPct > 0
                             ? `-${discountPct}%`
                             : 'Oferta'}
@@ -499,21 +503,26 @@ export function ProductCatalogSection({
                         <p className="mt-0.5 hidden sm:block truncate text-xs text-[#475467]">
                           {product.description}
                         </p>
-                        <div className="mt-1 sm:mt-2 flex items-center justify-between sm:justify-start gap-1.5">
-                          <div className="flex items-baseline gap-1">
-                            <span
-                              className="font-display text-[14px] sm:text-lg font-extrabold tabular-nums leading-none"
-                              style={{ color: eff.hasOffer ? '#D1116B' : tint.accentText }}
-                            >
-                              {eff.label}
+                        <div className="mt-1 sm:mt-2 flex flex-wrap items-baseline gap-x-1.5">
+                          <span
+                            className={`font-display font-extrabold tabular-nums leading-none ${
+                              eff.hasOffer ? 'text-lg sm:text-2xl' : 'text-[14px] sm:text-lg'
+                            }`}
+                            style={{ color: eff.hasOffer ? '#D1116B' : tint.accentText }}
+                          >
+                            {eff.label}
+                          </span>
+                          {eff.hasOffer && (
+                            <span className="text-[11px] sm:text-xs font-medium tabular-nums text-gray-500 line-through">
+                              {product.priceLabel}
                             </span>
-                            {eff.hasOffer && (
-                              <span className="hidden sm:inline text-[11px] font-medium tabular-nums text-gray-400 line-through">
-                                {product.priceLabel}
-                              </span>
-                            )}
-                          </div>
+                          )}
                         </div>
+                        {eff.hasOffer && (
+                          <span className="mt-1.5 inline-block rounded-md bg-[#FCE7F1] px-1.5 py-0.5 text-[10px] sm:text-xs font-extrabold tabular-nums text-[#9D0D50]">
+                            Ahorras RD${Math.round(product.priceFrom - eff.price).toLocaleString('es-DO')}
+                          </span>
+                        )}
                       </button>
 
                       {/* Mobile bottom-right Heart toggle (matching reference left screen!) */}
