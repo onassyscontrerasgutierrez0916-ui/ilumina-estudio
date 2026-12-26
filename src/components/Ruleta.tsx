@@ -97,9 +97,6 @@ export function Ruleta({ spin, onWin }: { spin: Spin | null; onWin: (spin: Spin)
               <X className="h-4 w-4" />
             </button>
             <h2 className="font-display text-2xl font-extrabold">¡Gira y gana!</h2>
-            <p className="mt-1 text-sm text-[#475467]">
-              Descuento en nuestros 10 productos de mayor precio. El premio dura 1 hora.
-            </p>
 
             <div className="relative mx-auto mt-5 h-64 w-64">
               <div className="absolute left-1/2 -top-2 z-10 -translate-x-1/2 border-x-[12px] border-t-[22px] border-x-transparent border-t-[#FFC53D]" />
