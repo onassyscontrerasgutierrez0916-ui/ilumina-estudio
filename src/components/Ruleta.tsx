@@ -29,15 +29,12 @@ export function Ruleta({ spin, onWin }: { spin: Spin | null; onWin: (spin: Spin)
   const timer = useRef(0);
   const active = spin && spin.expiresAt > Date.now() ? spin : null;
 
-  // Se ofrece sola una vez por visita.
+  // Sale como anuncio al abrir la web, mientras no haya girado hoy.
   useEffect(() => {
-    if (spin || window.sessionStorage.getItem('ilumina_ruleta_vista')) return;
-    const id = window.setTimeout(() => {
-      window.sessionStorage.setItem('ilumina_ruleta_vista', '1');
-      setOpen(true);
-    }, 6000);
+    if (spin || window.localStorage.getItem('ilumina_admin_open')) return;
+    const id = window.setTimeout(() => setOpen(true), 500);
     return () => window.clearTimeout(id);
-  }, [spin]);
+  }, []);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -63,7 +60,7 @@ export function Ruleta({ spin, onWin }: { spin: Spin | null; onWin: (spin: Spin)
   };
 
   const pill =
-    'fixed left-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 z-40 flex h-12 items-center gap-2 rounded-full bg-[#D1116B] px-4 text-sm font-extrabold text-white shadow-lg';
+    'fixed left-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 z-40 flex h-10 items-center gap-2 rounded-full bg-[#D1116B] px-3 text-xs md:h-12 md:px-4 md:text-sm font-extrabold text-white shadow-lg';
 
   return (
     <>
@@ -85,20 +82,22 @@ export function Ruleta({ spin, onWin }: { spin: Spin | null; onWin: (spin: Spin)
           role="dialog"
           aria-modal="true"
           aria-label="Ruleta de ofertas"
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4"
+          onClick={(e) => e.target === e.currentTarget && !spinning && setOpen(false)}
+          className="fixed inset-0 z-[80] flex overflow-y-auto bg-black/70 p-3 transition-opacity duration-200 ease-out starting:opacity-0"
         >
-          <div className="relative w-full max-w-sm rounded-3xl bg-white p-6 text-center text-[#0B0D12]">
+          <div className="relative m-auto w-full max-w-sm rounded-3xl bg-white p-5 text-center text-[#0B0D12] transition-[scale] duration-200 ease-[cubic-bezier(.23,1,.32,1)] starting:scale-95 motion-reduce:transition-none">
             <button
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Cerrar"
+              autoFocus
               className="absolute right-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/5 cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
             <h2 className="font-display text-2xl font-extrabold">¡Gira y gana!</h2>
 
-            <div className="relative mx-auto mt-5 h-64 w-64">
+            <div className="relative mx-auto mt-4 size-[min(16rem,44dvh,72vw)]">
               <div className="absolute left-1/2 -top-2 z-10 -translate-x-1/2 border-x-[12px] border-t-[22px] border-x-transparent border-t-[#FFC53D]" />
               <div
                 className="h-full w-full rounded-full border-[6px] border-[#FFC53D] motion-reduce:transition-none"

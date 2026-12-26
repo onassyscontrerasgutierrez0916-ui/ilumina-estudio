@@ -506,7 +506,7 @@ export function ProductCatalogSection({
                         <div className="mt-1 sm:mt-2 flex flex-wrap items-baseline gap-x-1.5">
                           <span
                             className={`font-display font-extrabold tabular-nums leading-none ${
-                              eff.hasOffer ? 'text-lg sm:text-2xl' : 'text-[14px] sm:text-lg'
+                              eff.hasOffer ? 'max-[359px]:text-[15px] text-lg sm:text-2xl' : 'text-[14px] sm:text-lg'
                             }`}
                             style={{ color: eff.hasOffer ? '#D1116B' : tint.accentText }}
                           >

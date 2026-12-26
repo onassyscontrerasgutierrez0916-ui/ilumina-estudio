@@ -45,7 +45,7 @@ export async function flyToCart(image: string | null | undefined): Promise<void>
   mover.appendChild(photo);
   document.body.appendChild(mover);
 
-  const duration = 650;
+  const duration = 450;
   mover.animate([{ translate: '0 0' }, { translate: `${dx}px 0` }], {
     duration,
     easing: 'cubic-bezier(.3,0,.7,1)',
@@ -57,7 +57,7 @@ export async function flyToCart(image: string | null | undefined): Promise<void>
         { transform: 'translateY(0) scale(1)', opacity: 1 },
         { transform: `translateY(${dy}px) scale(${Math.min(1, 24 / size)})`, opacity: 0.6 },
       ],
-      { duration, easing: 'cubic-bezier(.5,-0.25,.6,1)', fill: 'forwards' }
+      { duration, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' }
     )
     .finished.catch(() => undefined);
   mover.remove();
