@@ -37,7 +37,7 @@ import {
 } from './components/ProductCatalogSection';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { QuoteModal } from './components/QuoteModal';
-import { Studio3DSection } from './components/Studio3DSection';
+import { LazyStudio3D } from './components/LazyStudio3D';
 import { DEFAULT_SETTINGS, ORDER_STEPS, PRODUCTS, TRUST_ITEMS } from './data/iluminaData';
 import { sanitizeLogoUrl } from './utils/imageCompress';
 import { getEffectiveOffer } from './utils/productTheme';
@@ -1177,7 +1177,7 @@ export default function App() {
             tabOffsetClassName="justify-start sm:justify-center"
             zIndexClass="z-20"
           >
-            <Studio3DSection
+            <LazyStudio3D
               isDarkPage={siteTheme === 'oscuro'}
               onOrder3DDesign={handleAddToCart}
               onNotify={(msg) => setToastMessage(msg)}

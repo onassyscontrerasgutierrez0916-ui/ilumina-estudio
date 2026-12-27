@@ -437,7 +437,9 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = isDarkPage ? 1.08 : 1.0;
-      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+      // En teléfonos, menos píxeles para no agotar la memoria.
+      const maxRatio = window.matchMedia('(pointer: coarse)').matches ? 1.5 : 2;
+      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, maxRatio));
       renderer.shadowMap.enabled = !isSoftwareGl;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.domElement.style.display = 'block';

@@ -13,7 +13,7 @@ async function put(file: File, name: string, maxSide: number, quality: number): 
 /** Guarda una versión nítida para la tienda y otra grande para el zoom. */
 export async function uploadPhoto(file: File): Promise<string> {
   const id = `${crypto.randomUUID()}-v2`;
-  await put(file, `${id}-hd`, 2400, 0.9);
+  await put(file, `${id}-hd`, 1800, 0.9);
   return put(file, id, 1200, 0.88);
 }
 

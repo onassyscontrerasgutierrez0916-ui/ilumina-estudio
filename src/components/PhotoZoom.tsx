@@ -7,6 +7,15 @@ import { hdPhoto } from '../lib/photos';
 export function PhotoZoom({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
   const [big, setBig] = useState(false);
 
+  // Mientras se ve la foto, Safari no necesita dibujar la tienda (ahorra memoria).
+  useEffect(() => {
+    const root = document.getElementById('root');
+    if (root) root.style.visibility = 'hidden';
+    return () => {
+      if (root) root.style.visibility = '';
+    };
+  }, []);
+
   useEffect(() => {
     // Antes que la ficha del producto, para que Escape cierre solo el zoom.
     const onKey = (e: KeyboardEvent) => {
@@ -26,7 +35,7 @@ export function PhotoZoom({ src, alt, onClose }: { src: string; alt: string; onC
           src={hdPhoto(src)}
           alt={alt}
           onClick={() => setBig((v) => !v)}
-          className={`m-auto ${big ? 'w-[250%] max-w-none shrink-0 cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in object-contain'}`}
+          className={`m-auto ${big ? 'w-[200%] max-w-none shrink-0 cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in object-contain'}`}
         />
       </div>
       <button
