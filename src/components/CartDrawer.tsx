@@ -1,3 +1,4 @@
+import { readSticker } from '../lib/sticker';
 import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, Copy, Download, FileText, Minus, Plus, Trash2, X } from 'lucide-react';
@@ -97,7 +98,7 @@ export function CartDrawer({
       ? '\n\n(Adjunto los archivos PNG descargados del diseño para producción.)'
       : '';
 
-    return `${header}\n\n${lines.join('\n\n')}\n\nTotal estimado desde: RD$${estimatedTotal.toLocaleString('es-DO')}${attachmentNote}\nQuedo atento a confirmación de precio final y entrega.`;
+    return `${header}\n\n${lines.join('\n\n')}\n\nTotal estimado desde: RD$${estimatedTotal.toLocaleString('es-DO')}${attachmentNote}${readSticker() ? `\nSticker de regalo: ${readSticker()!.code}` : ''}\nQuedo atento a confirmación de precio final y entrega.`;
   }, [items, customerName, estimatedTotal, hasDownloadableDesigns]);
 
   const whatsappHref = useMemo(() => {

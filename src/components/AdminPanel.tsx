@@ -3,6 +3,7 @@ import { OrderDesigns } from './OrderDesigns';
 import { PushSetting } from './PushSetting';
 import { AdminMobileNav } from './AdminMobileNav';
 import { MinPriceField, PromoSettings } from './PromoControls';
+import { StickerAdmin } from './StickerAdmin';
 import { withDesignFiles } from '../lib/designs';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -1078,6 +1079,7 @@ export function AdminPanel({
                   Pon el precio mínimo que aceptas en cada producto. Ninguna rebaja bajará de ahí.
                 </p>
                 <PromoSettings settings={settings} onChange={onUpdateSettings} />
+                <StickerAdmin />
 
                 <div className="grid gap-3 md:grid-cols-2">
                   {products.map((product) => {

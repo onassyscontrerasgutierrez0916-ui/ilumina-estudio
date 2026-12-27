@@ -21,7 +21,15 @@ function Countdown({ until }: { until: number }) {
   );
 }
 
-export function Ruleta({ spin, onWin }: { spin: Spin | null; onWin: (spin: Spin) => void }) {
+export function Ruleta({
+  spin,
+  onWin,
+  onPrize,
+}: {
+  spin: Spin | null;
+  onWin: (spin: Spin) => void;
+  onPrize: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [angle, setAngle] = useState(0);
   const [spinning, setSpinning] = useState(false);
@@ -56,6 +64,11 @@ export function Ruleta({ spin, onWin }: { spin: Spin | null; onWin: (spin: Spin)
       setSpinning(false);
       setWon(result.pct);
       onWin(result);
+      // Un momento para ver el resultado y aparece el ticket.
+      timer.current = window.setTimeout(() => {
+        setOpen(false);
+        onPrize();
+      }, 1200);
     }, still ? 0 : 4200);
   };
 
@@ -65,9 +78,9 @@ export function Ruleta({ spin, onWin }: { spin: Spin | null; onWin: (spin: Spin)
   return (
     <>
       {active ? (
-        <a href="#productos" role="timer" className={pill}>
+        <button type="button" role="timer" onClick={onPrize} className={`${pill} cursor-pointer`}>
           -{active.pct}% · quedan <Countdown until={active.expiresAt} />
-        </a>
+        </button>
       ) : (
         !spin && (
           <button type="button" onClick={() => setOpen(true)} className={`${pill} cursor-pointer active:scale-95`}>
@@ -130,19 +143,7 @@ export function Ruleta({ spin, onWin }: { spin: Spin | null; onWin: (spin: Spin)
                   {spinning ? 'Girando…' : 'Girar la ruleta'}
                 </button>
               ) : (
-                <>
-                  <p className="mt-4 text-xl font-extrabold text-[#D1116B]">¡Ganaste {won}% de descuento!</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpen(false);
-                      document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className="mt-3 h-13 w-full rounded-2xl bg-[#0B0D12] text-base font-extrabold text-white cursor-pointer"
-                  >
-                    Ver ofertas
-                  </button>
-                </>
+                <p className="mt-4 text-xl font-extrabold text-[#D1116B]">¡Ganaste {won}% de descuento!</p>
               )}
             </div>
           </div>

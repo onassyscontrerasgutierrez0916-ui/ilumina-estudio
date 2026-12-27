@@ -17,6 +17,8 @@ import { deleteDesigns } from './lib/designs';
 import { flyToCart } from './lib/flyToCart';
 import { readSpin, type Spin } from './lib/ruleta';
 import { Ruleta } from './components/Ruleta';
+import { PrizeTicket } from './components/PrizeTicket';
+import { readSticker } from './lib/sticker';
 import { disablePush, setHomeScreenIcon } from './lib/push';
 import { AdminLoginModal, type AdminAuthMode } from './components/AdminLoginModal';
 import { AdminPanel } from './components/AdminPanel';
@@ -351,6 +353,7 @@ export default function App() {
   }, []);
 
   const [spin, setSpin] = useState<Spin | null>(() => readSpin());
+  const [ticketOpen, setTicketOpen] = useState(false);
   // Al vencer la hora se vuelven a calcular los precios.
   useEffect(() => {
     if (!spin || spin.expiresAt <= Date.now()) return;
@@ -706,7 +709,8 @@ export default function App() {
     const baseOrder: StoreOrder = {
       id: orderId,
       customerName: customerName.trim() || 'Cliente WhatsApp',
-      itemsSummary: summary || 'Cotización por WhatsApp',
+      itemsSummary:
+        (summary || 'Cotización por WhatsApp') + (readSticker() ? ` · Sticker ${readSticker()!.code}` : ''),
       itemCount: Math.max(1, itemCount),
       totalEstimate: Math.max(0, Number.isFinite(total) ? total : 0),
       status: 'pendiente',
@@ -1505,7 +1509,18 @@ export default function App() {
           onClose={() => setMobilePreviewOpen(false)}
         />
 
-      {ruletaOn && !adminOpen && !cartOpen && <Ruleta spin={spin} onWin={setSpin} />}
+      {ruletaOn && !adminOpen && !cartOpen && <Ruleta spin={spin} onWin={setSpin} onPrize={() => setTicketOpen(true)} />}
+      {ticketOpen && wheel && !adminOpen && !cartOpen && (
+        <PrizeTicket
+          spin={wheel}
+          products={shopProducts
+            .filter((p) => getEffectiveOffer(p).hasOffer)
+            .sort((a, b) => b.priceFrom - a.priceFrom)
+            .slice(0, 3)}
+          onAdd={handleQuickAdd}
+          onClose={() => setTicketOpen(false)}
+        />
+      )}
 
         <MobileBottomNav
           activeTab={
