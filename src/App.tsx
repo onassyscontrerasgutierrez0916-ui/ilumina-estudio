@@ -357,8 +357,18 @@ export default function App() {
   // Al vencer la hora se vuelven a calcular los precios.
   useEffect(() => {
     if (!spin || spin.expiresAt <= Date.now()) return;
-    const id = window.setTimeout(() => setSpin({ ...spin }), spin.expiresAt - Date.now() + 50);
-    return () => window.clearTimeout(id);
+    // El teléfono puede dormir los temporizadores: se revisa cada segundo y al volver a la web.
+    const check = () => {
+      if (Date.now() >= spin.expiresAt) setSpin({ ...spin });
+    };
+    const id = window.setInterval(check, 1000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pageshow', check);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('pageshow', check);
+    };
   }, [spin]);
 
   // El dispositivo que ya entró con la contraseña sigue dentro al volver a abrir la web.

@@ -1,3 +1,4 @@
+import { ZoomButton } from './PhotoZoom';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -207,6 +208,7 @@ export function ProductDetailModal({
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover"
                     />
+                    <ZoomButton src={product.image} alt={product.title} />
                     {/* Soft fade into bottom rounded sheet */}
                     <div
                       aria-hidden="true"
