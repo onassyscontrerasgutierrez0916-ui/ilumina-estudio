@@ -31,7 +31,7 @@ interface Ripple {
   lineWidth: number;
 }
 
-const BRAND_COLORS = ['#00A8C8', '#EE3B88', '#FFD13B'];
+const BRAND_COLORS = ['#148FA8', '#BF2668', '#D8B448'];
 
 function drawFourPointStar(
   ctx: CanvasRenderingContext2D,
@@ -111,90 +111,26 @@ export function PointerTrail() {
 
     const isDarkTheme = () => document.documentElement.dataset.theme === 'oscuro';
 
-    const spawnMotionSparks = (x: number, y: number, vx: number, vy: number, isTouch: boolean) => {
-      const speed = Math.hypot(vx, vy);
-      const count = speed > 16 ? (isTouch ? 3 : 2) : Math.random() < (isTouch ? 0.8 : 0.45) ? 1 : 0;
-
-      for (let i = 0; i < count; i++) {
-        const spread = (Math.random() - 0.5) * 1.4;
-        const baseAngle = Math.atan2(-vy, -vx) + spread;
-        const mag = 0.6 + Math.random() * Math.min(2.6, speed * 0.08 + 1.0);
-        const kind: 'star' | 'dot' = Math.random() < 0.42 ? 'star' : 'dot';
-
-        sparks.push({
-          x: x + (Math.random() - 0.5) * 10,
-          y: y + (Math.random() - 0.5) * 10,
-          vx: Math.cos(baseAngle) * mag,
-          vy: Math.sin(baseAngle) * mag - 0.25,
-          size: kind === 'star' ? 5 + Math.random() * 5.5 : 2.5 + Math.random() * 4.5,
-          alpha: 0.92,
-          decay: kind === 'star' ? 0.026 + Math.random() * 0.014 : 0.022 + Math.random() * 0.012,
-          color: BRAND_COLORS[Math.floor(Math.random() * BRAND_COLORS.length)],
-          rotation: Math.random() * Math.PI,
-          vRot: (Math.random() - 0.5) * 0.14,
-          kind,
-        });
-      }
-
-      if (sparks.length > 95) {
-        sparks.splice(0, sparks.length - 95);
-      }
+    const spawnMotionSparks = (_x: number, _y: number, _vx: number, _vy: number, _isTouch: boolean) => {
+      // Quiet refinement: motion sparkles removed so the cursor feels calm and unhurried.
     };
 
     const spawnBurst = (x: number, y: number) => {
       const c1 = BRAND_COLORS[Math.floor(colorFloat) % BRAND_COLORS.length];
-      const c2 = BRAND_COLORS[(Math.floor(colorFloat) + 1) % BRAND_COLORS.length];
       colorFloat += 1;
 
-      // Double concentric shockwave rings
-      ripples.push(
-        {
-          x,
-          y,
-          radius: 5,
-          maxRadius: 48,
-          alpha: 0.78,
-          color: c1,
-          lineWidth: 2.6,
-        },
-        {
-          x,
-          y,
-          radius: 2,
-          maxRadius: 72,
-          alpha: 0.42,
-          color: c2,
-          lineWidth: 1.6,
-        }
-      );
+      ripples.push({
+        x,
+        y,
+        radius: 6,
+        maxRadius: 34,
+        alpha: 0.26,
+        color: c1,
+        lineWidth: 1.25,
+      });
 
-      // Radial mix of 4-point sparkles and soft droplets
-      const burstCount = 12;
-      for (let i = 0; i < burstCount; i++) {
-        const angle = (Math.PI * 2 * i) / burstCount + (Math.random() - 0.5) * 0.24;
-        const speed = 1.9 + Math.random() * 2.8;
-        const kind: 'star' | 'dot' = i % 2 === 0 ? 'star' : 'dot';
-
-        sparks.push({
-          x,
-          y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          size: kind === 'star' ? 5.5 + Math.random() * 5 : 2.8 + Math.random() * 3.8,
-          alpha: 0.95,
-          decay: 0.025 + Math.random() * 0.015,
-          color: BRAND_COLORS[i % BRAND_COLORS.length],
-          rotation: Math.random() * Math.PI,
-          vRot: (Math.random() - 0.5) * 0.18,
-          kind,
-        });
-      }
-
-      if (ripples.length > 14) {
-        ripples.splice(0, ripples.length - 14);
-      }
-      if (sparks.length > 110) {
-        sparks.splice(0, sparks.length - 110);
+      if (ripples.length > 6) {
+        ripples.splice(0, ripples.length - 6);
       }
     };
 
@@ -204,19 +140,18 @@ export function PointerTrail() {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+      ctx.globalCompositeOperation = 'source-over';
 
-      // Soft outer glow + crisp glowing silk core along true C1 quadratic spline
       for (let i = 1; i < ribbon.length - 1; i++) {
         const p0 = ribbon[i - 1];
         const p1 = ribbon[i];
         const p2 = ribbon[i + 1];
         const life = Math.min(p0.life, p1.life, p2.life);
-        if (life <= 0.02) continue;
+        if (life <= 0.03) continue;
 
         if (
-          Math.hypot(p1.x - p0.x, p1.y - p0.y) > 130 ||
-          Math.hypot(p2.x - p1.x, p2.y - p1.y) > 130
+          Math.hypot(p1.x - p0.x, p1.y - p0.y) > 120 ||
+          Math.hypot(p2.x - p1.x, p2.y - p1.y) > 120
         ) {
           continue;
         }
@@ -226,16 +161,9 @@ export function PointerTrail() {
         const endX = (p1.x + p2.x) * 0.5;
         const endY = (p1.y + p2.y) * 0.5;
 
-        ctx.globalAlpha = life * (dark ? 0.28 : 0.2);
+        ctx.globalAlpha = life * (dark ? 0.2 : 0.14);
         ctx.strokeStyle = p1.color;
-        ctx.lineWidth = life * 19;
-        ctx.beginPath();
-        ctx.moveTo(startX, startY);
-        ctx.quadraticCurveTo(p1.x, p1.y, endX, endY);
-        ctx.stroke();
-
-        ctx.globalAlpha = life * (dark ? 0.88 : 0.7);
-        ctx.lineWidth = life * 6.5;
+        ctx.lineWidth = life * 3;
         ctx.beginPath();
         ctx.moveTo(startX, startY);
         ctx.quadraticCurveTo(p1.x, p1.y, endX, endY);
@@ -248,14 +176,13 @@ export function PointerTrail() {
     const drawAura = (dark: boolean) => {
       if (auraAlpha <= 0.02 || pointerX < -100) return;
 
-      const radius = auraPressed ? 54 : 38;
+      const radius = auraPressed ? 28 : 22;
       const color = BRAND_COLORS[Math.floor(colorFloat) % BRAND_COLORS.length];
 
       ctx.save();
-      ctx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+      ctx.globalCompositeOperation = 'source-over';
       const grad = ctx.createRadialGradient(pointerX, pointerY, 0, pointerX, pointerY, radius);
-      grad.addColorStop(0, `${color}${dark ? '66' : '44'}`);
-      grad.addColorStop(0.5, `${color}${dark ? '24' : '18'}`);
+      grad.addColorStop(0, `${color}${dark ? '24' : '16'}`);
       grad.addColorStop(1, `${color}00`);
 
       ctx.globalAlpha = auraAlpha;
@@ -281,9 +208,9 @@ export function PointerTrail() {
 
       drawAura(dark);
 
-      // Decay and render silk ribbon
+      // Decay and render subtle ink ribbon
       for (let i = ribbon.length - 1; i >= 0; i--) {
-        ribbon[i].life -= 0.036;
+        ribbon[i].life -= 0.065;
         if (ribbon[i].life <= 0) {
           ribbon.splice(i, 1);
         }

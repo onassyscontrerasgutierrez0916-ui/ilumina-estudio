@@ -29,6 +29,7 @@ import { HeroShowcase } from './components/HeroShowcase';
 import { IluminaLogo } from './components/IluminaLogo';
 import { InlineUploadCard } from './components/InlineUploadCard';
 import { MobileBottomNav, type MobileNavTab } from './components/MobileBottomNav';
+import { CinematicFilmModal } from './components/CinematicFilmModal';
 import { MobilePreviewModal } from './components/MobilePreviewModal';
 import { PointerTrail } from './components/PointerTrail';
 import {
@@ -263,6 +264,8 @@ export default function App() {
   const [favorites, setFavorites] = useState<string[]>(loadSavedFavorites);
   const [heroImages, setHeroImages] = useState<HeroImagesConfig>(loadSavedHeroImages);
   const [detailProductId, setDetailProductId] = useState<ProductId | null>(null);
+  const [detailInitialOption, setDetailInitialOption] = useState<string | null>(null);
+  const [promoFilmOpen, setPromoFilmOpen] = useState(false);
   const [quoteModalOpen, setQuoteModalOpen] = useState(false);
   const [quoteProductId, setQuoteProductId] = useState<ProductId>('camisetas');
   const [preloadedDesign, setPreloadedDesign] = useState<PreloadedDesign | null>(null);
@@ -728,7 +731,8 @@ export default function App() {
     ? products.find((item) => item.id === detailProductId) ?? null
     : null;
 
-  const openProductDetail = (productId: ProductId) => {
+  const openProductDetail = (productId: ProductId, initialOption?: string | null) => {
+    setDetailInitialOption(initialOption ?? null);
     setDetailProductId(productId);
   };
 
@@ -760,15 +764,22 @@ export default function App() {
     setCartPulseNonce((prev) => prev + 1);
   };
 
-  const handleQuickAdd = (product: ProductItem, sourceRect?: DOMRect | null) => {
-    const defaultOption = product.options[0] ?? 'Estándar';
+  const handleQuickAdd = (
+    product: ProductItem,
+    sourceRect?: DOMRect | null,
+    selectedOption?: string | null
+  ) => {
+    const resolvedOption =
+      selectedOption && product.options.includes(selectedOption)
+        ? selectedOption
+        : product.options[0] ?? 'Estándar';
     const newItem: CartItem = {
       id: `${product.id}-${Date.now()}`,
       productId: product.id,
       productTitle: product.title,
       // Always store precio_base; dynamic discounts are calculated on the fly
       priceFrom: product.priceFrom,
-      option: defaultOption,
+      option: resolvedOption,
       colorBase: product.colorBaseOptions?.[0] ?? null,
       quantity: Math.max(product.minQty, 1),
       unitLabel: product.unitLabel,
@@ -782,7 +793,7 @@ export default function App() {
     launchFlyToCart(product.image ?? null, product.colorHex, product.title, sourceRect);
     setToastMessage(
       product.options.length > 1
-        ? `Agregado: ${product.title} (${defaultOption})`
+        ? `Agregado: ${product.title} (${resolvedOption})`
         : `Agregado: ${product.title}`
     );
   };
@@ -1081,11 +1092,11 @@ export default function App() {
       <div className="min-h-[100dvh] flex flex-col theme-canvas">
         <PointerTrail />
 
-        {/* Top scroll progress bar */}
+        {/* Top scroll progress hairline */}
         <motion.div
           aria-hidden="true"
           style={{ scaleX: smoothProgress, transformOrigin: '0% 50%' }}
-          className="fixed top-0 left-0 right-0 z-50 h-[3px] bg-gradient-to-r from-[#00A8C8] via-[#EE3B88] to-[#FFD13B] pointer-events-none"
+          className="fixed top-0 left-0 right-0 z-50 h-[2px] bg-[var(--site-accent)]/65 pointer-events-none"
         />
 
         <Header
@@ -1117,34 +1128,34 @@ export default function App() {
             className="md:hidden relative overflow-hidden theme-surface px-3 pt-3 pb-10"
           >
             <div
-              className="relative overflow-hidden rounded-[32px] px-4 sm:px-5 pt-6 pb-5 text-white shadow-[0_24px_50px_-22px_rgba(11,13,18,0.45)]"
+              className="relative overflow-hidden rounded-[32px] px-4 sm:px-5 pt-6 pb-5 text-white shadow-[0_16px_38px_-20px_rgba(11,13,18,0.32)]"
               style={{
                 background:
                   siteTheme === 'cian'
-                    ? 'linear-gradient(155deg, #00A8C8 0%, #00647A 62%, #0B0D12 100%)'
+                    ? 'linear-gradient(155deg, #1E7E94 0%, #124E5E 62%, #0C1219 100%)'
                     : siteTheme === 'solar'
-                      ? 'linear-gradient(155deg, #E89E00 0%, #B45309 62%, #0B0D12 100%)'
+                      ? 'linear-gradient(155deg, #B57D1E 0%, #7C5112 62%, #110F0B 100%)'
                       : siteTheme === 'oscuro'
                         ? 'linear-gradient(155deg, #162036 0%, #0E1525 58%, #070A12 100%)'
-                        : 'linear-gradient(155deg, #D1116B 0%, #960D50 60%, #0B0D12 100%)',
+                        : 'linear-gradient(155deg, #A3285D 0%, #6D1B3F 62%, #0E1117 100%)',
               }}
             >
               {/* Soft decorative orb */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -right-12 top-10 h-52 w-52 rounded-full bg-white/12 blur-2xl"
+                className="pointer-events-none absolute -right-12 top-10 h-52 w-52 rounded-full bg-white/[0.06] blur-2xl"
               />
 
-              <p className="relative z-10 text-[11px] font-bold tracking-[0.08em] uppercase text-white/90">
+              <p className="relative z-10 text-[11px] font-semibold tracking-[0.08em] uppercase text-white/80">
                 Tu idea, nuestra creación
               </p>
 
-              <h1 className="relative z-10 mt-3.5 font-display text-[clamp(1.85rem,9vw,2.45rem)] font-extrabold tracking-[-0.035em] leading-[1.0] text-white">
+              <h1 className="relative z-10 mt-3.5 font-display text-[clamp(1.85rem,9vw,2.45rem)] font-bold tracking-[-0.03em] leading-[1.03] text-white">
                 Lo que imaginas,
                 <br />
                 impreso y
                 <br />
-                <span className="text-[#FFD13B]">bordado.</span>
+                <span className="text-[#F0CF68]">bordado.</span>
               </h1>
 
               <p className="relative z-10 mt-3 max-w-[30ch] text-[13px] leading-relaxed text-white/88">
@@ -1365,8 +1376,8 @@ export default function App() {
             id="productos"
             tabIndex="01"
             tabLabel="Catálogo"
-            accentColor="#00A8C8"
-            sheetAccentColor="#E6F7FB"
+            accentColor="#1C859C"
+            sheetAccentColor="#EAF4F7"
             surfaceClassName="theme-canvas"
             tabTextClassName="text-white"
             tabOffsetClassName="justify-start"
@@ -1386,6 +1397,7 @@ export default function App() {
               onOpenProduct={openProductDetail}
               onQuickAdd={handleQuickAdd}
               onOpenWelcomePromo={() => setWelcomeModalOpen(true)}
+              onOpenPromoFilm={() => setPromoFilmOpen(true)}
             />
           </FolderSection>
 
@@ -1394,8 +1406,8 @@ export default function App() {
             id="estudio-3d"
             tabIndex="02"
             tabLabel="Estudio 3D"
-            accentColor="#D1116B"
-            sheetAccentColor="#FCE7F1"
+            accentColor="#B32D67"
+            sheetAccentColor="#F8EDF2"
             surfaceClassName="theme-surface"
             tabTextClassName="text-white"
             tabOffsetClassName="justify-start sm:justify-center"
@@ -1413,10 +1425,10 @@ export default function App() {
             id="personaliza"
             tabIndex="03"
             tabLabel="Personaliza"
-            accentColor="#FFD13B"
-            sheetAccentColor="#FFF8DF"
+            accentColor="#E8CA68"
+            sheetAccentColor="#FBF6E6"
             surfaceClassName="theme-canvas"
-            tabTextClassName="text-[#0B0D12]"
+            tabTextClassName="text-[#141108]"
             tabOffsetClassName="justify-start sm:justify-center"
             zIndexClass="z-30"
           >
@@ -1471,9 +1483,9 @@ export default function App() {
                         >
                           <div className="flex items-center gap-2">
                             <motion.span
-                              whileHover={{ scale: 1.12, rotate: -6 }}
-                              transition={{ type: 'spring', stiffness: 420, damping: 18 }}
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-full theme-accent-bg font-display text-xs font-extrabold tabular-nums text-white shadow-sm"
+                              whileHover={{ scale: 1.04 }}
+                              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-full theme-accent-bg font-display text-xs font-semibold tabular-nums text-white"
                             >
                               {step.number}
                             </motion.span>
@@ -1535,32 +1547,32 @@ export default function App() {
               <div className="relative z-10 mx-auto max-w-[1200px] px-4 sm:px-6 py-12 lg:px-10 lg:py-16">
                 <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
                   <div className="lg:pl-16">
-                    <p className="text-[11px] font-bold tracking-[0.1em] uppercase text-[#FFD13B]">
+                    <p className="text-[11px] font-semibold tracking-[0.1em] uppercase text-[#E8CA68]">
                       Hagamos algo increíble
                     </p>
-                    <h2 className="mt-2.5 font-display text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] leading-[1.06] text-white">
+                    <h2 className="mt-2.5 font-display text-3xl sm:text-4xl font-bold tracking-[-0.028em] leading-[1.08] text-white">
                       Tu próxima idea
                       <br />
-                      empieza <span className="text-[#EE3B88]">aquí.</span>
+                      empieza <span className="text-[#DF679A]">aquí.</span>
                     </h2>
                   </div>
 
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
-                    <p className="text-sm text-gray-200 max-w-[24ch] leading-relaxed">
+                    <p className="text-sm text-gray-300 max-w-[24ch] leading-relaxed">
                       Estamos listos para darle vida a tu creatividad.
                     </p>
                     <motion.a
                       href={directWhatsappHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      whileHover={{ y: -2, scale: 1.03 }}
-                      whileTap={{ scale: 0.96 }}
-                      transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-                      className="inline-flex h-12 w-full sm:w-auto max-w-full items-center justify-center gap-2.5 rounded-full bg-[#15803D] ps-5 pe-5 text-sm font-bold text-white transition-colors hover:bg-[#166534] whitespace-nowrap shrink-0"
+                      whileHover={{ y: -1 }}
+                      whileTap={{ scale: 0.98 }}
+                      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                      className="inline-flex h-12 w-full sm:w-auto max-w-full items-center justify-center gap-2.5 rounded-full bg-[#1B7A46] ps-5 pe-5 text-sm font-semibold text-white transition-colors hover:bg-[#156439] whitespace-nowrap shrink-0"
                     >
-                      <MessageCircle className="h-5 w-5" strokeWidth={2.2} absoluteStrokeWidth aria-hidden="true" />
+                      <MessageCircle className="h-4.5 w-4.5" strokeWidth={2} absoluteStrokeWidth aria-hidden="true" />
                       <span>Hablemos por WhatsApp</span>
-                      <ArrowRight className="h-4 w-4" strokeWidth={2.2} absoluteStrokeWidth aria-hidden="true" />
+                      <ArrowRight className="h-4 w-4" strokeWidth={2} absoluteStrokeWidth aria-hidden="true" />
                     </motion.a>
                   </div>
                 </div>
@@ -1645,16 +1657,27 @@ export default function App() {
         <ProductDetailModal
           open={activeDetailProduct !== null}
           product={activeDetailProduct}
+          initialOption={detailInitialOption}
           allProducts={visibleProducts}
           isFavorite={activeDetailProduct ? favorites.includes(activeDetailProduct.id) : false}
           promoConfig={promoConfig}
           activeDiscountSession={activeDiscountSession}
           nowMs={nowMs}
           onToggleFavorite={handleToggleFavorite}
-          onSelectProduct={openProductDetail}
-          onClose={() => setDetailProductId(null)}
+          onSelectProduct={(id) => openProductDetail(id)}
+          onClose={() => {
+            setDetailProductId(null);
+            setDetailInitialOption(null);
+          }}
           onAddToCart={handleAddToCart}
           onCustomizeWithDesign={(id) => openQuoteModal(id)}
+        />
+
+        <CinematicFilmModal
+          open={promoFilmOpen}
+          products={visibleProducts.length > 0 ? visibleProducts : products}
+          settings={settings}
+          onClose={() => setPromoFilmOpen(false)}
         />
 
         <QuoteModal

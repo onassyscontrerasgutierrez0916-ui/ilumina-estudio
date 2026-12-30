@@ -2,21 +2,18 @@ import {
   useEffect,
   useMemo,
   useState,
-  type CSSProperties,
   type KeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowUpDown,
   ChevronDown,
   Coffee,
-  Eye,
+  Film,
   Gift,
   Heart,
   Layers,
   LayoutGrid,
-  Plus,
   Search,
   Shirt,
   SlidersHorizontal,
@@ -31,7 +28,7 @@ import {
   DEFAULT_PROMO_CONFIG,
   isDiscountSessionActive,
 } from '../utils/pricing';
-import { getProductTint } from '../utils/productTheme';
+import { ProductShowcaseStage } from './ProductShowcaseStage';
 
 export type CatalogFilter =
   | 'popular'
@@ -55,9 +52,14 @@ interface ProductCatalogSectionProps {
   externalFilter?: { filter: CatalogFilter; nonce: number } | null;
   onActiveFilterChange?: (filter: CatalogFilter) => void;
   onToggleFavorite: (id: ProductId) => void;
-  onOpenProduct: (id: ProductId) => void;
-  onQuickAdd: (product: ProductItem, sourceRect?: DOMRect | null) => void;
+  onOpenProduct: (id: ProductId, initialOption?: string | null) => void;
+  onQuickAdd: (
+    product: ProductItem,
+    sourceRect?: DOMRect | null,
+    selectedOption?: string | null
+  ) => void;
   onOpenWelcomePromo?: () => void;
+  onOpenPromoFilm?: () => void;
 }
 
 const FILTER_ITEMS: Array<{
@@ -88,13 +90,12 @@ export function ProductCatalogSection({
   onOpenProduct,
   onQuickAdd,
   onOpenWelcomePromo,
+  onOpenPromoFilm,
 }: ProductCatalogSectionProps) {
   const [activeFilter, setActiveFilter] = useState<CatalogFilter>('popular');
-  const [showAll, setShowAll] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortMode>('destacados');
   const [showFiltersMobile, setShowFiltersMobile] = useState(true);
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   const hasLivePromoSession = isDiscountSessionActive(activeDiscountSession, nowMs);
 
@@ -102,7 +103,6 @@ export function ProductCatalogSection({
     if (!externalFilter) return;
     setActiveFilter(externalFilter.filter);
     setSearchQuery('');
-    setShowAll(false);
     if (externalFilter.filter === 'favoritos') {
       setShowFiltersMobile(true);
     }
@@ -110,10 +110,8 @@ export function ProductCatalogSection({
   }, [externalFilter, onActiveFilterChange]);
 
   const filterCounts = useMemo(() => {
-    const featuredTotal = products.filter((p) => p.featured).length;
-    const popularPool = featuredTotal > 0 ? featuredTotal : products.length;
     const counts: Record<CatalogFilter, number> = {
-      popular: Math.min(6, popularPool),
+      popular: products.length,
       todos: products.length,
       prendas: 0,
       tazas: 0,
@@ -141,7 +139,7 @@ export function ProductCatalogSection({
     return counts;
   }, [products, favorites, promoConfig, activeDiscountSession, nowMs]);
 
-  const { visibleProducts, totalMatchingCount } = useMemo(() => {
+  const visibleProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     let filtered: ProductItem[] = [];
 
@@ -158,12 +156,9 @@ export function ProductCatalogSection({
     } else if (activeFilter === 'favoritos') {
       filtered = products.filter((p) => favorites.includes(p.id));
     } else if (activeFilter === 'popular') {
-      if (showAll) {
-        filtered = products;
-      } else {
-        const marked = products.filter((p) => p.featured);
-        filtered = marked.length > 0 ? marked : products;
-      }
+      const featured = products.filter((p) => p.featured);
+      const rest = products.filter((p) => !p.featured);
+      filtered = [...featured, ...rest];
     } else if (activeFilter === 'prendas') {
       filtered = products.filter((p) => p.sublimationGroup === 'Prendas');
     } else if (activeFilter === 'tazas') {
@@ -201,16 +196,11 @@ export function ProductCatalogSection({
       sorted.sort((a, b) => a.title.localeCompare(b.title, 'es'));
     }
 
-    const shouldCap = query.length === 0 && !showAll && activeFilter === 'popular';
-    return {
-      visibleProducts: shouldCap ? sorted.slice(0, 6) : sorted,
-      totalMatchingCount: sorted.length,
-    };
+    return sorted;
   }, [
     products,
     favorites,
     activeFilter,
-    showAll,
     searchQuery,
     sortBy,
     promoConfig,
@@ -218,13 +208,10 @@ export function ProductCatalogSection({
     nowMs,
   ]);
 
-  const effectiveActiveTab: CatalogFilter =
-    showAll && activeFilter === 'popular' ? 'todos' : activeFilter;
-
   const sectionTitle = useMemo(() => {
     if (searchQuery.trim().length > 0) return `Resultados para "${searchQuery.trim()}"`;
-    if (effectiveActiveTab === 'popular') return null;
-    switch (effectiveActiveTab) {
+    if (activeFilter === 'popular') return null;
+    switch (activeFilter) {
       case 'prendas':
         return 'Prendas sublimadas';
       case 'tazas':
@@ -242,12 +229,11 @@ export function ProductCatalogSection({
       case 'todos':
         return 'Todo el catálogo';
     }
-  }, [effectiveActiveTab, searchQuery]);
+  }, [activeFilter, searchQuery]);
 
   const handleSelectFilter = (id: CatalogFilter) => {
     setSearchQuery('');
     setActiveFilter(id);
-    setShowAll(false);
     onActiveFilterChange?.(id);
   };
 
@@ -292,23 +278,31 @@ export function ProductCatalogSection({
                 {String(visibleProducts.length).padStart(2, '0')}
               </span>
               <span className="text-[11px] font-bold tracking-[0.06em] uppercase theme-subtle">
-                {totalMatchingCount > visibleProducts.length
-                  ? `de ${totalMatchingCount} piezas`
-                  : visibleProducts.length === 1
-                    ? 'pieza'
-                    : 'piezas'}
+                {visibleProducts.length === 1 ? 'pieza' : 'piezas'}
               </span>
             </div>
 
-            {effectiveActiveTab === 'todos' && (
-              <button
-                type="button"
-                onClick={() => handleSelectFilter('popular')}
-                className="w-fit text-xs sm:text-sm font-bold theme-text underline underline-offset-4 transition-opacity hover:opacity-70 cursor-pointer"
-              >
-                Ver solo destacados
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-3">
+              {onOpenPromoFilm && (
+                <button
+                  type="button"
+                  onClick={onOpenPromoFilm}
+                  className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full border border-[var(--site-border)] bg-white/80 px-3.5 text-xs font-semibold text-[#11151D] transition-colors hover:bg-white cursor-pointer whitespace-nowrap"
+                >
+                  <Film className="h-3.5 w-3.5 text-[#00829B]" aria-hidden="true" />
+                  <span>Ver promo</span>
+                </button>
+              )}
+              {activeFilter !== 'popular' && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectFilter('popular')}
+                  className="w-fit text-xs sm:text-sm font-bold theme-text underline underline-offset-4 transition-opacity hover:opacity-70 cursor-pointer"
+                >
+                  Ver todo destacado
+                </button>
+              )}
+            </div>
           </div>
         </motion.div>
 
@@ -390,7 +384,7 @@ export function ProductCatalogSection({
               <div className="snap-x-row mt-4 flex items-center gap-2 overflow-x-auto pb-1.5 -mx-4 px-4 sm:hidden no-scrollbar">
                 {FILTER_ITEMS.map((item, idx) => {
                   const isActive =
-                    searchQuery.trim().length === 0 && effectiveActiveTab === item.id;
+                    searchQuery.trim().length === 0 && activeFilter === item.id;
                   const count = filterCounts[item.id];
 
                   return (
@@ -411,8 +405,8 @@ export function ProductCatalogSection({
                       {isActive && (
                         <motion.span
                           layoutId="mobile-catalog-pill"
-                          transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                          className="absolute inset-0 rounded-full theme-accent-bg shadow-[0_10px_22px_-10px_rgba(209,17,107,0.6),inset_0_1px_0_rgba(255,255,255,0.38)]"
+                          transition={{ type: 'spring', stiffness: 440, damping: 36 }}
+                          className="absolute inset-0 rounded-full theme-accent-bg shadow-[0_4px_12px_-6px_rgba(191,38,104,0.38)]"
                           aria-hidden="true"
                         />
                       )}
@@ -436,7 +430,7 @@ export function ProductCatalogSection({
                 {FILTER_ITEMS.map((item, idx) => {
                   const Icon = item.icon;
                   const isActive =
-                    searchQuery.trim().length === 0 && effectiveActiveTab === item.id;
+                    searchQuery.trim().length === 0 && activeFilter === item.id;
                   const count = filterCounts[item.id];
 
                   return (
@@ -512,7 +506,7 @@ export function ProductCatalogSection({
               <button
                 type="button"
                 onClick={onOpenWelcomePromo}
-                className="inline-flex h-11 sm:h-9 items-center gap-1.5 rounded-full theme-accent-bg border border-white/25 ps-4 pe-4 text-xs font-extrabold text-white shadow-[0_10px_22px_-10px_rgba(209,17,107,0.62),inset_0_1px_0_rgba(255,255,255,0.36)] transition-opacity hover:opacity-90 cursor-pointer whitespace-nowrap"
+                className="inline-flex h-11 sm:h-9 items-center gap-1.5 rounded-full theme-accent-bg border border-white/20 ps-4 pe-4 text-xs font-semibold text-white shadow-[0_6px_16px_-8px_rgba(191,38,104,0.42)] transition-opacity hover:opacity-90 cursor-pointer whitespace-nowrap"
               >
                 <Sparkles
                   className="h-3.5 w-3.5"
@@ -539,16 +533,14 @@ export function ProductCatalogSection({
           </div>
         )}
 
-        {/* Product Grid Panel framed inside a soft cool optical refraction stage */}
+        {/* Single unified interactive product showcase (no duplicate grid below) */}
         <div
           id="catalog-panel"
           role="tabpanel"
-          className={`glass-catalog-stage rounded-[28px] sm:rounded-[36px] p-3 sm:p-6 lg:p-8 ${
-            sectionTitle ? 'mt-4 sm:mt-5' : 'mt-6 sm:mt-8'
-          }`}
+          className={sectionTitle ? 'mt-4 sm:mt-5' : 'mt-6 sm:mt-8'}
         >
           {visibleProducts.length === 0 ? (
-            <div className="glass-product-card rounded-[24px] px-6 py-12 text-center">
+            <div className="glass-product-card rounded-[28px] px-6 py-12 text-center">
               <p className="font-display text-lg font-bold glass-ink">
                 {activeFilter === 'favoritos' && searchQuery.trim().length === 0
                   ? 'Aún no tienes favoritos guardados.'
@@ -594,493 +586,20 @@ export function ProductCatalogSection({
                 </button>
               </div>
             </div>
-          ) : (() => {
-            const isDefaultPopular =
-              effectiveActiveTab === 'popular' && searchQuery.trim().length === 0;
-            const useThreeItemShowcase = isDefaultPopular && visibleProducts.length === 3;
-            const useMultiSpotlight = isDefaultPopular && visibleProducts.length >= 4;
-
-            const heroLeadProduct = useThreeItemShowcase ? visibleProducts[0] : null;
-            const spotlightProducts = useThreeItemShowcase
-              ? visibleProducts.slice(1)
-              : useMultiSpotlight
-                ? visibleProducts.slice(0, 2)
-                : [];
-            const gridProducts =
-              useThreeItemShowcase
-                ? []
-                : useMultiSpotlight
-                  ? visibleProducts.slice(2)
-                  : visibleProducts;
-
-            const supportingColsClass = useMultiSpotlight
-              ? gridProducts.length === 4
-                ? 'lg:grid-cols-4'
-                : gridProducts.length === 2
-                  ? 'lg:grid-cols-2'
-                  : 'lg:grid-cols-3'
-              : 'lg:grid-cols-3';
-
-            const renderProductCard = (
-              product: ProductItem,
-              idx: number,
-              variant: 'hero' | 'spotlight' | 'standard' | 'compact'
-            ) => {
-              const tint = getProductTint(product);
-              const priceInfo = computeProductPrice(
-                product,
-                promoConfig,
-                activeDiscountSession,
-                nowMs
-              );
-              const isFavorite = favorites.includes(product.id);
-              const discountPct = priceInfo.hasDiscount ? priceInfo.discountPct : null;
-              const isHero = variant === 'hero';
-              const isSpotlight = variant === 'spotlight';
-              const isCompact = variant === 'compact';
-
-              const glassVars = {
-                '--card-tint-glow': tint.glowBg,
-                '--card-tint-text': tint.accentText,
-                '--card-tint-text-dark': tint.accentTextDark,
-              } as CSSProperties;
-
-              const handleCardPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
-                if (e.pointerType !== 'mouse') return;
-                const rect = e.currentTarget.getBoundingClientRect();
-                const x = ((e.clientX - rect.left) / rect.width) * 100;
-                const y = ((e.clientY - rect.top) / rect.height) * 100;
-                e.currentTarget.style.setProperty('--mx', `${x.toFixed(1)}%`);
-                e.currentTarget.style.setProperty('--my', `${y.toFixed(1)}%`);
-              };
-
-              const handleCardPointerLeave = (e: ReactPointerEvent<HTMLElement>) => {
-                e.currentTarget.style.removeProperty('--mx');
-                e.currentTarget.style.removeProperty('--my');
-              };
-
-              return (
-                <motion.article
-                  key={product.id}
-                  layout
-                  initial={{ opacity: 0, y: 16, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.96, y: 6, transition: { duration: 0.16, ease: [0.32, 0.72, 0, 1] } }}
-                  whileHover={{ y: -6 }}
-                  onPointerMove={handleCardPointerMove}
-                  onPointerLeave={handleCardPointerLeave}
-                  transition={{
-                    type: 'spring',
-                    stiffness: 290,
-                    damping: 26,
-                    delay: Math.min(idx % (isSpotlight ? 2 : isCompact ? 4 : 3), 3) * 0.035,
-                  }}
-                  className={`glass-product-card group overflow-hidden rounded-[24px] sm:rounded-[30px] p-2 sm:p-2.5 ${
-                    isHero ? 'glass-product-card--hero grid grid-cols-1 gap-2 md:grid-cols-12 md:gap-3' : 'flex flex-col'
-                  }`}
-                  style={glassVars}
-                >
-                  {/* Image stage — concentric radius: outer (24/30) - pad (8/10) - border (1) = 15/19 */}
-                  <div
-                    data-product-image-stage={product.id}
-                    className={`glass-product-stage relative z-10 overflow-hidden rounded-[15px] sm:rounded-[19px] ${
-                      isHero
-                        ? 'aspect-[4/3] md:col-span-7 md:aspect-[16/10] lg:aspect-[16/9]'
-                        : isSpotlight
-                          ? 'aspect-[4/3] sm:aspect-[16/10]'
-                          : isCompact
-                            ? 'aspect-square'
-                            : 'aspect-square sm:aspect-[4/3]'
-                    }`}
-                    style={{ background: tint.canvasBg }}
-                  >
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.97 }}
-                      transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                      onClick={() => onOpenProduct(product.id)}
-                      aria-label={`Ver detalles de ${product.title}`}
-                      className="relative block h-full w-full cursor-pointer text-left"
-                    >
-                      {failedImages[product.id] ? (
-                        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-white/75 to-white/35 p-4 text-center">
-                          <Sparkles
-                            className="h-6 w-6 text-[#0B0D12]/40"
-                            strokeWidth={1.75}
-                            absoluteStrokeWidth
-                            aria-hidden="true"
-                          />
-                          <span className="text-xs font-bold text-[#0B0D12]/65 line-clamp-2">
-                            {product.title}
-                          </span>
-                        </div>
-                      ) : (
-                        <img
-                          src={product.image}
-                          alt={product.imageAlt}
-                          referrerPolicy="no-referrer"
-                          onError={() =>
-                            setFailedImages((prev) => ({ ...prev, [product.id]: true }))
-                          }
-                          className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.06]"
-                        />
-                      )}
-
-                      {/* Subtle top-left glass reflection over the studio product photo */}
-                      <span
-                        aria-hidden="true"
-                        className="glass-photo-sheen pointer-events-none absolute inset-0"
-                      />
-
-                      <span
-                        aria-hidden="true"
-                        className="glass-overlay-pill pointer-events-none hidden sm:inline-flex absolute bottom-3 left-1/2 -translate-x-1/2 translate-y-2 items-center gap-1.5 rounded-full ps-3 pe-3.5 py-1.5 text-[11px] font-bold opacity-0 transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 whitespace-nowrap"
-                      >
-                        <Eye
-                          className="h-3.5 w-3.5"
-                          strokeWidth={2.2}
-                          absoluteStrokeWidth
-                          aria-hidden="true"
-                        />
-                        <span>Ver producto</span>
-                      </span>
-                    </motion.button>
-
-                    {/* Floating molded-glass favorite heart button on sm+ */}
-                    <motion.button
-                      type="button"
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.8 }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleFavorite(product.id);
-                      }}
-                      aria-label={
-                        isFavorite
-                          ? `Quitar ${product.title} de favoritos`
-                          : `Guardar ${product.title} en favoritos`
-                      }
-                      aria-pressed={isFavorite}
-                      className="glass-overlay-pill hidden sm:inline-flex absolute top-3 left-3 h-10 w-10 items-center justify-center rounded-full cursor-pointer"
-                    >
-                      <motion.span
-                        key={isFavorite ? 'fav-on' : 'fav-off'}
-                        initial={{ scale: 0.7 }}
-                        animate={{ scale: 1 }}
-                        transition={{ type: 'spring', stiffness: 520, damping: 18 }}
-                        className="inline-flex"
-                      >
-                        <Heart
-                          className={`h-4 w-4 transition-colors ${
-                            isFavorite
-                              ? 'fill-[var(--site-accent)] text-[var(--site-accent)]'
-                              : 'text-[#0B0D12]/80 group-hover:text-[#0B0D12]'
-                          }`}
-                        />
-                      </motion.span>
-                    </motion.button>
-
-                    {/* Single top-right cue only when a discount is active */}
-                    {priceInfo.hasDiscount && (
-                      <span className="pointer-events-none absolute top-2 right-2 sm:top-3 sm:right-3 rounded-full theme-accent-bg border border-white/30 px-2.5 py-0.5 sm:py-1 text-[11px] font-extrabold tracking-[0.02em] tabular-nums text-white shadow-[0_10px_20px_-8px_rgba(209,17,107,0.7),inset_0_1px_0_rgba(255,255,255,0.35)]">
-                        {discountPct !== null && discountPct > 0
-                          ? priceInfo.isDynamic
-                            ? `-${discountPct}% para ti`
-                            : `-${discountPct}%`
-                          : 'Oferta'}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Frosted optical glass inner info dock */}
-                  <div
-                    className={`glass-product-dock flex flex-1 flex-col justify-between rounded-[15px] sm:rounded-[19px] ${
-                      isHero
-                        ? 'md:col-span-5 p-4 sm:p-6 md:p-7'
-                        : isSpotlight
-                          ? 'mt-2 sm:mt-2.5 px-3.5 py-3.5 sm:px-5 sm:py-4.5 sm:flex-row sm:items-end sm:gap-4'
-                          : isCompact
-                            ? 'mt-2 sm:mt-2.5 px-2.5 py-2.5 sm:px-3.5 sm:py-3 sm:flex-row sm:items-end sm:gap-2'
-                            : 'mt-2 sm:mt-2.5 px-2.5 py-2.5 sm:px-4 sm:py-3.5 sm:flex-row sm:items-end sm:gap-3'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onOpenProduct(product.id)}
-                      className="min-w-0 flex-1 text-left cursor-pointer"
-                    >
-                      <p
-                        className={`glass-tint-label font-bold tracking-[0.03em] truncate ${
-                          isHero || isSpotlight ? 'text-[11px] uppercase' : 'text-[11px]'
-                        }`}
-                      >
-                        {tint.badgeText}
-                      </p>
-                      <h4
-                        className={`mt-1 font-display font-extrabold glass-ink ${
-                          isHero
-                            ? 'text-[24px] sm:text-[32px] lg:text-[36px] leading-[1.02] tracking-[-0.035em]'
-                            : isSpotlight
-                              ? 'text-[20px] sm:text-[26px] leading-[1.08] tracking-[-0.03em] line-clamp-2'
-                              : isCompact
-                                ? 'line-clamp-2 sm:truncate text-[13px] sm:text-[16px] leading-snug tracking-[-0.02em]'
-                                : 'line-clamp-2 sm:truncate text-[14px] sm:text-[19px] leading-snug tracking-[-0.025em]'
-                        }`}
-                      >
-                        {product.title}
-                      </h4>
-                      <p
-                        className={
-                          isHero
-                            ? 'mt-2 text-sm sm:text-[15px] glass-ink-subtle leading-relaxed max-w-[34ch]'
-                            : isSpotlight
-                              ? 'mt-1.5 line-clamp-2 text-xs sm:text-sm glass-ink-subtle leading-relaxed'
-                              : isCompact
-                                ? 'mt-0.5 hidden'
-                                : 'mt-0.5 hidden sm:block truncate text-xs glass-ink-subtle'
-                        }
-                      >
-                        {product.description}
-                      </p>
-                      {(isHero || isSpotlight) && (
-                        <div className="glass-divider mt-4 mb-3 sm:mt-5 sm:mb-3.5" aria-hidden="true" />
-                      )}
-                      <div
-                        className={`flex flex-col gap-0.5 justify-end ${
-                          isHero
-                            ? 'mt-1'
-                            : isSpotlight
-                              ? 'mt-1 min-h-[2.6rem]'
-                              : 'mt-1.5 sm:mt-2 min-h-[2.35rem] sm:min-h-[2.5rem]'
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-baseline gap-1.5">
-                          <span
-                            className={`font-display font-extrabold tabular-nums leading-none tracking-[-0.025em] ${
-                              isHero
-                                ? 'text-[26px] sm:text-[32px]'
-                                : isSpotlight
-                                  ? 'text-[22px] sm:text-[26px]'
-                                  : isCompact
-                                    ? 'text-[16px] sm:text-[19px]'
-                                    : 'text-[16px] sm:text-[21px]'
-                            } ${
-                              priceInfo.source === 'manual_offer'
-                                ? 'theme-accent'
-                                : 'glass-ink'
-                            }`}
-                          >
-                            {priceInfo.source === 'manual_offer'
-                              ? priceInfo.finalLabel
-                              : priceInfo.baseLabel}
-                          </span>
-                          {priceInfo.source === 'manual_offer' && (
-                            <span className="text-[11px] font-medium tabular-nums glass-ink-subtle line-through">
-                              {priceInfo.baseLabel}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight">
-                          {priceInfo.isDynamic ? (
-                            <span className="font-bold theme-accent tabular-nums">
-                              Con -{priceInfo.discountPct}%: {priceInfo.finalLabel}
-                            </span>
-                          ) : product.stock <= 0 ? (
-                            <span className="glass-ink-muted">Bajo pedido</span>
-                          ) : product.stock <= 5 ? (
-                            <span className="glass-tint-label tabular-nums">
-                              Quedan {product.stock}
-                            </span>
-                          ) : (
-                            <span className="glass-ink-subtle">
-                              {product.options.length > 1
-                                ? `${product.options.length} opciones`
-                                : 'Disponible'}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </button>
-
-                    {/* Hero Desktop CTAs */}
-                    {isHero && (
-                      <div className="mt-5 hidden sm:flex flex-wrap items-center gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => onOpenProduct(product.id)}
-                          className="glass-btn-primary inline-flex h-11 items-center gap-2 rounded-full px-6 text-sm font-bold cursor-pointer whitespace-nowrap"
-                        >
-                          <span>Elegir opciones</span>
-                        </button>
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.92 }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const card = e.currentTarget.closest('article');
-                            const stage = card?.querySelector<HTMLElement>(
-                              '[data-product-image-stage]'
-                            );
-                            onQuickAdd(product, stage?.getBoundingClientRect() ?? null);
-                          }}
-                          aria-label={`Agregar ${product.title} al carrito`}
-                          className="glass-capsule inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-bold glass-ink cursor-pointer whitespace-nowrap"
-                        >
-                          <Plus
-                            className="h-4 w-4"
-                            strokeWidth={2.4}
-                            absoluteStrokeWidth
-                            aria-hidden="true"
-                          />
-                          <span>Rápido</span>
-                        </motion.button>
-                      </div>
-                    )}
-
-                    {/* Mobile bottom action row (44px comfortable thumb targets) */}
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 sm:hidden">
-                      <motion.button
-                        type="button"
-                        whileTap={{ scale: 0.92 }}
-                        transition={{ type: 'spring', stiffness: 480, damping: 24 }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const card = e.currentTarget.closest('article');
-                          const stage = card?.querySelector<HTMLElement>(
-                            '[data-product-image-stage]'
-                          );
-                          onQuickAdd(product, stage?.getBoundingClientRect() ?? null);
-                        }}
-                        aria-label={`Agregar ${product.title} al carrito`}
-                        className="glass-btn-primary inline-flex h-11 items-center gap-1.5 rounded-full ps-3.5 pe-4 text-xs font-bold cursor-pointer"
-                      >
-                        <Plus
-                          className="h-3.5 w-3.5"
-                          strokeWidth={2.5}
-                          absoluteStrokeWidth
-                          aria-hidden="true"
-                        />
-                        <span>Agregar</span>
-                      </motion.button>
-
-                      <motion.button
-                        type="button"
-                        whileTap={{ scale: 0.78 }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onToggleFavorite(product.id);
-                        }}
-                        aria-label={
-                          isFavorite
-                            ? `Quitar ${product.title} de favoritos`
-                            : `Guardar ${product.title} en favoritos`
-                        }
-                        aria-pressed={isFavorite}
-                        className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer ${
-                          isFavorite
-                            ? 'theme-accent-bg border border-white/25 text-white shadow-xs'
-                            : 'glass-capsule glass-ink'
-                        }`}
-                      >
-                        <Heart
-                          className={`h-4 w-4 ${isFavorite ? 'fill-white' : ''}`}
-                          aria-hidden="true"
-                        />
-                      </motion.button>
-                    </div>
-
-                    {/* Desktop circular + quick-add button for non-hero cards */}
-                    {!isHero && (
-                      <motion.button
-                        type="button"
-                        whileHover={{ scale: 1.07, rotate: 90 }}
-                        whileTap={{ scale: 0.92 }}
-                        transition={{ type: 'spring', stiffness: 400, damping: 24 }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const card = e.currentTarget.closest('article');
-                          const stage = card?.querySelector<HTMLElement>(
-                            '[data-product-image-stage]'
-                          );
-                          onQuickAdd(product, stage?.getBoundingClientRect() ?? null);
-                        }}
-                        aria-label={`Agregar ${product.title} al carrito`}
-                        className={`glass-btn-primary hidden sm:inline-flex shrink-0 items-center justify-center rounded-full cursor-pointer ${
-                          isSpotlight ? 'h-12 w-12' : isCompact ? 'h-10 w-10' : 'h-11 w-11'
-                        }`}
-                      >
-                        <Plus
-                          className={isCompact ? 'h-4 w-4' : 'h-5 w-5'}
-                          strokeWidth={2.5}
-                          absoluteStrokeWidth
-                          aria-hidden="true"
-                        />
-                      </motion.button>
-                    )}
-                  </div>
-                </motion.article>
-              );
-            };
-
-            return (
-              <div className="space-y-4 sm:space-y-6">
-                {heroLeadProduct && (
-                  <motion.div layout>
-                    <AnimatePresence mode="popLayout">
-                      {renderProductCard(heroLeadProduct, 0, 'hero')}
-                    </AnimatePresence>
-                  </motion.div>
-                )}
-
-                {spotlightProducts.length > 0 && (
-                  <motion.div
-                    layout
-                    className="grid grid-cols-1 gap-4 md:grid-cols-2 sm:gap-6"
-                  >
-                    <AnimatePresence mode="popLayout">
-                      {spotlightProducts.map((product, idx) =>
-                        renderProductCard(product, useThreeItemShowcase ? idx + 1 : idx, 'spotlight')
-                      )}
-                    </AnimatePresence>
-                  </motion.div>
-                )}
-
-                {gridProducts.length > 0 && (
-                  <motion.div
-                    layout
-                    className={`grid grid-cols-1 min-[400px]:grid-cols-2 gap-3 sm:gap-5 ${supportingColsClass}`}
-                  >
-                    <AnimatePresence mode="popLayout">
-                      {gridProducts.map((product, idx) =>
-                        renderProductCard(
-                          product,
-                          useMultiSpotlight ? idx + 2 : idx,
-                          useMultiSpotlight && gridProducts.length === 4 ? 'compact' : 'standard'
-                        )
-                      )}
-                    </AnimatePresence>
-                  </motion.div>
-                )}
-              </div>
-            );
-          })()}
-        </div>
-
-        {/* Clear decisive action to reveal the full catalog when Popular view is capped */}
-        {visibleProducts.length > 0 &&
-          effectiveActiveTab === 'popular' &&
-          searchQuery.trim().length === 0 &&
-          products.length > visibleProducts.length && (
-            <div className="mt-10 flex justify-center">
-              <button
-                type="button"
-                onClick={() => handleSelectFilter('todos')}
-                className="glass-btn-primary inline-flex h-12 items-center gap-2 rounded-full px-8 text-sm font-extrabold tracking-[-0.01em] cursor-pointer"
-              >
-                <span>Ver todo el catálogo ({products.length})</span>
-              </button>
-            </div>
+          ) : (
+            <ProductShowcaseStage
+              products={visibleProducts}
+              favorites={favorites}
+              promoConfig={promoConfig}
+              activeDiscountSession={activeDiscountSession}
+              nowMs={nowMs}
+              resetKey={`${activeFilter}-${sortBy}-${searchQuery.trim().toLowerCase()}`}
+              onToggleFavorite={onToggleFavorite}
+              onOpenProduct={onOpenProduct}
+              onQuickAdd={onQuickAdd}
+            />
           )}
+        </div>
       </div>
     </section>
   );

@@ -39,6 +39,7 @@ export interface Studio3DHandle {
   capturePrintTexture: () => string | null;
   resetView: () => void;
   setZoomLevel: (normalized: number) => void; // 0 = far, 1 = close
+  replayReveal: () => void;
 }
 
 interface Studio3DViewerProps {
@@ -62,6 +63,62 @@ const MAX_ZOOM_DIST = 8.4;
 const _camGoalPos = new THREE.Vector3();
 const _camGoalTarget = new THREE.Vector3();
 const _zoomDir = new THREE.Vector3();
+
+const REVEAL_DURATION_SEC = 0.62;
+
+interface RevealOverlay {
+  group: THREE.Group;
+  material: THREE.LineBasicMaterial;
+  geometries: THREE.EdgesGeometry[];
+  dispose: () => void;
+}
+
+function buildRevealWireframe(
+  vesselGroup: THREE.Group,
+  colorHex: number
+): RevealOverlay {
+  const overlayGroup = new THREE.Group();
+  overlayGroup.name = 'construction-reveal-wire';
+  const material = new THREE.LineBasicMaterial({
+    color: colorHex,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+  });
+  const geometries: THREE.EdgesGeometry[] = [];
+
+  vesselGroup.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return;
+    if (child instanceof THREE.InstancedMesh) return;
+    if (!child.geometry || !child.geometry.attributes?.position) return;
+    // Skip super-tiny catchlights/ridges/baffles so drafting lines trace the hero silhouette cleanly
+    const posCount = child.geometry.attributes.position.count;
+    if (posCount < 24 || posCount > 24000) return;
+    const edges = new THREE.EdgesGeometry(child.geometry, 28);
+    geometries.push(edges);
+    const line = new THREE.LineSegments(edges, material);
+    line.matrixAutoUpdate = false;
+    line.matrix.copy(child.matrix);
+    overlayGroup.add(line);
+  });
+
+  return {
+    group: overlayGroup,
+    material,
+    geometries,
+    dispose: () => {
+      for (const geo of geometries) {
+        geo.dispose();
+      }
+      material.dispose();
+    },
+  };
+}
+
+function prefersReducedMotionNow(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 function getPresetPose(
   vesselId: VesselId,
@@ -351,6 +408,14 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       currentVesselId: VesselId;
       transitionActive: boolean;
       autoRotateActive: boolean;
+      revealProgress: number;
+      revealActive: boolean;
+      revealOverlay: RevealOverlay | null;
+      baseShadowOpacity: number;
+      baseShadowScaleX: number;
+      baseShadowScaleZ: number;
+      startReveal: () => void;
+      settleRevealNow: () => void;
       lastDrawKey: string;
       requestRender: () => void;
     } | null>(null);
@@ -359,6 +424,8 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
     onUserInteractRef.current = onUserInteract;
     const onZoomChangeRef = useRef(onZoomChange);
     onZoomChangeRef.current = onZoomChange;
+    const isDarkPageRef = useRef(isDarkPage);
+    isDarkPageRef.current = isDarkPage;
     const lastReportedZoomRef = useRef(-1);
     const latestPropsRef = useRef({
       baseColor,
@@ -381,6 +448,7 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       captureSnapshot: () => {
         const engine = engineRef.current;
         if (!engine || engine.contextLost) return null;
+        engine.settleRevealNow();
         const { renderer, scene, camera } = engine;
         const ratio = renderer.getPixelRatio();
         const canvas = renderer.domElement;
@@ -400,6 +468,7 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
         const engine = engineRef.current;
         if (!engine || engine.contextLost) return [];
 
+        engine.settleRevealNow();
         const { renderer, scene, camera, controls, currentVesselId } = engine;
         const prevPos = camera.position.clone();
         const prevTarget = controls.target.clone();
@@ -497,6 +566,11 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
         engine.controls.update();
         lastReportedZoomRef.current = Math.round(clamped * 100);
         engine.requestRender();
+      },
+      replayReveal: () => {
+        const engine = engineRef.current;
+        if (!engine) return;
+        engine.startReveal();
       },
     }));
 
@@ -903,6 +977,37 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
             }
           }
 
+          if (state && state.revealActive && state.vessel) {
+            state.revealProgress = Math.min(1, state.revealProgress + dt / REVEAL_DURATION_SEC);
+            const t = state.revealProgress;
+            // Smooth cubic-out settle curve for physical landing
+            const eased = 1 - Math.pow(1 - t, 3);
+            const lift = (1 - eased) * 0.24;
+            const scale = 0.94 + eased * 0.06;
+
+            state.vessel.group.position.y = lift;
+            state.vessel.group.scale.setScalar(scale);
+
+            // Sync grounded shadow with incoming vessel arrival
+            state.contactShadowMesh.scale.set(
+              state.baseShadowScaleX * (0.72 + eased * 0.28),
+              1,
+              state.baseShadowScaleZ * (0.72 + eased * 0.28)
+            );
+            state.contactShadowMat.opacity = state.baseShadowOpacity * (0.3 + eased * 0.7);
+
+            if (state.revealOverlay) {
+              // Drafting wireframe peaks cleanly early and dissolves as solid form settles
+              state.revealOverlay.material.opacity = (1 - eased) * 0.5;
+            }
+
+            if (t >= 1) {
+              state.settleRevealNow();
+            } else {
+              renderDirty = true;
+            }
+          }
+
           if (state && state.autoRotateActive && !isSoftwareGl) {
             controls.autoRotate = true;
             renderDirty = true;
@@ -983,6 +1088,49 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       });
       resizeObserver.observe(container);
 
+      const settleRevealNow = () => {
+        const state = engineRef.current;
+        if (!state) return;
+        if (state.revealOverlay) {
+          if (state.revealOverlay.group.parent) {
+            state.revealOverlay.group.parent.remove(state.revealOverlay.group);
+          }
+          state.revealOverlay.dispose();
+          state.revealOverlay = null;
+        }
+        if (state.vessel) {
+          state.vessel.group.position.y = 0;
+          state.vessel.group.scale.setScalar(1);
+        }
+        state.contactShadowMesh.scale.set(
+          state.baseShadowScaleX,
+          1,
+          state.baseShadowScaleZ
+        );
+        state.contactShadowMat.opacity = state.baseShadowOpacity;
+        state.revealProgress = 1;
+        state.revealActive = false;
+      };
+
+      const startReveal = () => {
+        const state = engineRef.current;
+        if (!state || !state.vessel) return;
+        settleRevealNow();
+        if (state.isSoftwareGl || prefersReducedMotionNow()) return;
+
+        state.vessel.group.updateMatrixWorld(true);
+        const wireHex = isDarkPageRef.current ? 0x38bdf8 : 0x008ca8;
+        const overlay = buildRevealWireframe(state.vessel.group, wireHex);
+        state.vessel.group.add(overlay.group);
+        state.revealOverlay = overlay;
+        state.revealProgress = 0;
+        state.revealActive = true;
+        state.vessel.group.position.y = 0.24;
+        state.vessel.group.scale.setScalar(0.94);
+        state.contactShadowMat.opacity = state.baseShadowOpacity * 0.3;
+        state.requestRender();
+      };
+
       engineRef.current = {
         renderer,
         scene,
@@ -1018,6 +1166,14 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
         currentVesselId: vesselId,
         transitionActive: false,
         autoRotateActive: autoRotate && !isSoftwareGl,
+        revealProgress: 1,
+        revealActive: false,
+        revealOverlay: null,
+        baseShadowOpacity: isDarkPage ? 0.56 : 0.34,
+        baseShadowScaleX: vesselId === 'funda_iphone' ? 0.68 : 1,
+        baseShadowScaleZ: vesselId === 'funda_iphone' ? 0.42 : 1,
+        startReveal,
+        settleRevealNow,
         lastDrawKey: initDrawKey,
         requestRender,
       };
@@ -1037,6 +1193,13 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
         controls.removeEventListener('start', onControlStart);
         controls.removeEventListener('change', onControlChange);
         controls.dispose();
+        if (engineRef.current?.revealOverlay) {
+          engineRef.current.revealOverlay.group.parent?.remove(
+            engineRef.current.revealOverlay.group
+          );
+          engineRef.current.revealOverlay.dispose();
+          engineRef.current.revealOverlay = null;
+        }
         if (engineRef.current?.vessel) {
           engineRef.current.vessel.dispose();
         }
@@ -1093,6 +1256,9 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
 
       const vesselTex = engine.ensureVesselTextures(vesselId);
 
+      if (engine.revealOverlay) {
+        engine.settleRevealNow();
+      }
       if (engine.vessel) {
         engine.scene.remove(engine.vessel.group);
         engine.vessel.dispose();
@@ -1118,18 +1284,21 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       engine.vessel = next;
       engine.currentVesselId = vesselId;
 
+      engine.baseShadowScaleX = vesselId === 'funda_iphone' ? 0.68 : 1;
+      engine.baseShadowScaleZ = vesselId === 'funda_iphone' ? 0.42 : 1;
       engine.contactShadowMesh.position.x =
         vesselId === 'taza' || vesselId === 'taza_conica' ? -0.18 : 0;
       engine.contactShadowMesh.scale.set(
-        vesselId === 'funda_iphone' ? 0.68 : 1,
+        engine.baseShadowScaleX,
         1,
-        vesselId === 'funda_iphone' ? 0.42 : 1
+        engine.baseShadowScaleZ
       );
 
       const pose = getPresetPose(vesselId, 'frente');
       _camGoalPos.set(...pose.pos);
       _camGoalTarget.set(...pose.target);
       engine.transitionActive = true;
+      engine.startReveal();
       engine.requestRender();
     }, [vesselId]);
 
@@ -1227,7 +1396,13 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       const engine = engineRef.current;
       if (!engine) return;
       engine.renderer.toneMappingExposure = isDarkPage ? 1.08 : 1.0;
-      engine.contactShadowMat.opacity = isDarkPage ? 0.56 : 0.34;
+      engine.baseShadowOpacity = isDarkPage ? 0.56 : 0.34;
+      if (engine.revealOverlay) {
+        engine.revealOverlay.material.color.setHex(isDarkPage ? 0x38bdf8 : 0x008ca8);
+      }
+      engine.contactShadowMat.opacity = engine.revealActive
+        ? engine.baseShadowOpacity * (0.3 + (1 - Math.pow(1 - engine.revealProgress, 3)) * 0.7)
+        : engine.baseShadowOpacity;
       engine.shadowCatcherMat.opacity = isDarkPage ? 0.38 : 0.16;
       engine.hemiLight.color.setHex(isDarkPage ? 0xe5edfa : 0xffffff);
       engine.hemiLight.groundColor.setHex(isDarkPage ? 0x262d3d : 0xd5dbe4);

@@ -244,7 +244,7 @@ export function CartDrawer({
             animate={isMobileViewport ? { y: 0 } : { x: 0 }}
             exit={isMobileViewport ? { y: '100%' } : { x: '100%' }}
             transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-            className="flex max-h-[92dvh] sm:max-h-none sm:h-full w-full max-w-md flex-col rounded-t-[32px] sm:rounded-none bg-white shadow-2xl border-t sm:border-t-0 sm:border-l border-gray-200 focus:outline-none overflow-hidden"
+            className="b-shadow-lg flex max-h-[92dvh] sm:max-h-none sm:h-full w-full max-w-md flex-col rounded-t-[32px] sm:rounded-none bg-white border-t sm:border-t-0 sm:border-l border-gray-200 focus:outline-none overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Mobile drag handle to swipe sheet closed */}
@@ -317,7 +317,7 @@ export function CartDrawer({
                           <img
                             src={(item.previewDataUrl ?? productImages?.[item.productId])!}
                             alt={item.fileName || item.productTitle}
-                            className="h-14 w-14 rounded-lg border border-gray-200 bg-white object-contain shrink-0"
+                            className="img-edge h-14 w-14 rounded-lg bg-white object-contain shrink-0"
                           />
                         ) : (
                           <div
@@ -366,7 +366,7 @@ export function CartDrawer({
                               )}
                               className="mt-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-[11px] text-[#344054]"
                             >
-                              <summary className="cursor-pointer font-bold text-[#0F1623] select-none flex items-center justify-between gap-2">
+                              <summary className="min-h-[40px] sm:min-h-0 cursor-pointer font-bold text-[#0F1623] select-none flex items-center justify-between gap-2 py-1 sm:py-0">
                                 <span>Ficha técnica para diseñador</span>
                                 {((item.previewAngles && item.previewAngles.length > 0) ||
                                   item.previewDataUrl ||
@@ -392,7 +392,7 @@ export function CartDrawer({
                                         <img
                                           src={angle.dataUrl}
                                           alt={`${item.productTitle} — ${angle.label}`}
-                                          className="h-24 w-full rounded bg-white object-contain"
+                                          className="img-edge h-24 w-full rounded bg-white object-contain"
                                         />
                                         <figcaption className="mt-1 flex items-center justify-between gap-1 px-0.5 text-[10px] font-semibold text-[#344054]">
                                           <span className="truncate">{angle.label}</span>
@@ -405,7 +405,7 @@ export function CartDrawer({
                                               )
                                             }
                                             aria-label={`Descargar vista ${angle.label}`}
-                                            className="inline-flex h-9 w-9 sm:h-6 sm:w-6 items-center justify-center rounded-md text-[#D1116B] hover:bg-[#FCE7F1] hover:text-[#A91657] cursor-pointer shrink-0"
+                                            className="inline-flex h-10 w-10 sm:h-7 sm:w-7 items-center justify-center rounded-md text-[#D1116B] hover:bg-[#FCE7F1] hover:text-[#A91657] cursor-pointer shrink-0"
                                           >
                                             <Download className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
                                           </button>
@@ -427,7 +427,7 @@ export function CartDrawer({
                                         <img
                                           src={item.previewDataUrl}
                                           alt={`Vista previa 3D de ${item.productTitle}`}
-                                          className="h-24 w-full rounded bg-white object-contain"
+                                          className="img-edge h-24 w-full rounded bg-white object-contain"
                                         />
                                         <figcaption className="mt-1 text-center text-[10px] font-semibold text-[#344054]">
                                           Vista previa 3D
@@ -439,7 +439,7 @@ export function CartDrawer({
                                       <img
                                         src={item.originalImageDataUrl}
                                         alt={`Foto subida para ${item.productTitle}`}
-                                        className="h-24 w-full rounded bg-white object-cover"
+                                        className="img-edge h-24 w-full rounded bg-white object-cover"
                                       />
                                       <figcaption className="mt-1 text-center text-[10px] font-semibold text-[#344054]">
                                         Foto subida
@@ -455,7 +455,7 @@ export function CartDrawer({
                                       <img
                                         src={item.printFileDataUrl}
                                         alt={`Arte plano de sublimación de ${item.productTitle}`}
-                                        className="h-24 w-full rounded bg-white object-contain"
+                                        className="img-edge h-24 w-full rounded bg-white object-contain"
                                       />
                                       <figcaption className="mt-1 text-center text-[10px] font-semibold text-[#D1116B]">
                                         Arte plano · Sublimación
