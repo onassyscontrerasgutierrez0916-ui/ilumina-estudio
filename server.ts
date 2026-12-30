@@ -329,6 +329,505 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  // ---------------------------------------------------------------------------
+  // Motor de Reglas de Precios Dinámicos (Server-Authoritative Anti-Tampering)
+  // ---------------------------------------------------------------------------
+  type PromoTrigger = 'primera_visita' | 'ruleta' | 'carrito_abandonado';
+
+  interface ServerPromoConfig {
+    enabled: boolean;
+    defaultDiscountPct: number;
+    durationHours: number;
+    durationMinutes: number;
+    message: string;
+    wheelEnabled: boolean;
+    wheelOptions: number[];
+    volumeDiscountEnabled: boolean;
+    volumeMinUnits: number;
+    volumeDiscountPct: number;
+    abandonedCartMinutes: number;
+  }
+
+  interface ServerCatalogProduct {
+    id: string;
+    title: string;
+    priceFrom: number;
+    offerPrice: number | null;
+    aplicaPromoDinamica: boolean;
+    descuentoMaxPct: number | null;
+    precioMinimo: number | null;
+  }
+
+  interface ServerDiscountSession {
+    sessionId: string;
+    discountPct: number;
+    promoCode: string;
+    trigger: PromoTrigger;
+    label: string;
+    startedAt: number;
+    expiresAt: number;
+    used: boolean;
+  }
+
+  interface ServerRecoveryToken {
+    token: string;
+    discountPct: number;
+    label: string;
+    createdAt: number;
+    expiresAt: number;
+    used: boolean;
+  }
+
+  let promoConfig: ServerPromoConfig = {
+    enabled: false,
+    defaultDiscountPct: 15,
+    durationHours: 24,
+    durationMinutes: 0,
+    message: 'Oferta exclusiva de bienvenida para ti',
+    wheelEnabled: true,
+    wheelOptions: [5, 10, 15, 20],
+    volumeDiscountEnabled: false,
+    volumeMinUnits: 2,
+    volumeDiscountPct: 5,
+    abandonedCartMinutes: 30,
+  };
+
+  const catalogPricing = new Map<string, ServerCatalogProduct>();
+  const userDiscounts = new Map<string, ServerDiscountSession>();
+  const recoveryTokens = new Map<string, ServerRecoveryToken>();
+
+  const clampIntServer = (val: unknown, min: number, max: number, fallback: number): number => {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, Math.round(n)));
+  };
+
+  const getDurationMs = (cfg: ServerPromoConfig): number => {
+    return Math.max(60 * 1000, (cfg.durationHours * 60 + cfg.durationMinutes) * 60 * 1000);
+  };
+
+  const sanitizeServerConfig = (raw: unknown): ServerPromoConfig => {
+    if (!raw || typeof raw !== 'object') return promoConfig;
+    const input = raw as Partial<ServerPromoConfig>;
+    const rawWheel = Array.isArray(input.wheelOptions) ? input.wheelOptions : promoConfig.wheelOptions;
+    const wheelOptions = rawWheel.map((v) => clampIntServer(v, 1, 60, 10)).slice(0, 6);
+    const msg =
+      typeof input.message === 'string' && input.message.trim().length > 0
+        ? input.message.trim().slice(0, 120)
+        : promoConfig.message;
+    return {
+      enabled: typeof input.enabled === 'boolean' ? input.enabled : promoConfig.enabled,
+      defaultDiscountPct: clampIntServer(input.defaultDiscountPct, 1, 70, promoConfig.defaultDiscountPct),
+      durationHours: clampIntServer(input.durationHours, 0, 720, promoConfig.durationHours),
+      durationMinutes: clampIntServer(input.durationMinutes, 0, 59, promoConfig.durationMinutes),
+      message: msg,
+      wheelEnabled: typeof input.wheelEnabled === 'boolean' ? input.wheelEnabled : promoConfig.wheelEnabled,
+      wheelOptions: wheelOptions.length >= 2 ? wheelOptions : [5, 10, 15, 20],
+      volumeDiscountEnabled:
+        typeof input.volumeDiscountEnabled === 'boolean'
+          ? input.volumeDiscountEnabled
+          : promoConfig.volumeDiscountEnabled,
+      volumeMinUnits: clampIntServer(input.volumeMinUnits, 2, 100, promoConfig.volumeMinUnits),
+      volumeDiscountPct: clampIntServer(input.volumeDiscountPct, 1, 50, promoConfig.volumeDiscountPct),
+      abandonedCartMinutes: clampIntServer(
+        input.abandonedCartMinutes,
+        1,
+        10080,
+        promoConfig.abandonedCartMinutes
+      ),
+    };
+  };
+
+  const getServerCode = (prefix: string, bytes = 3): string =>
+    `${prefix}-${crypto.randomBytes(bytes).toString('hex').toUpperCase()}`;
+
+  const getValidSession = (sessionId: string): ServerDiscountSession | null => {
+    const s = userDiscounts.get(sessionId);
+    if (!s || s.used) return null;
+    if (s.expiresAt <= Date.now()) return null;
+    return s;
+  };
+
+  const isTriggerLabel = (trigger: PromoTrigger): string => {
+    if (trigger === 'ruleta') return 'Ruleta de bienvenida';
+    if (trigger === 'carrito_abandonado') return 'Recuperación de carrito';
+    return 'Bienvenida';
+  };
+
+  app.get('/api/pricing/config', (req: Request, res: Response) => {
+    const headerSession = req.headers['x-promo-session'];
+    const sessionId = typeof headerSession === 'string' ? headerSession.trim().slice(0, 64) : '';
+    const session = sessionId ? getValidSession(sessionId) : null;
+    res.json({
+      config: promoConfig,
+      session,
+      serverTime: Date.now(),
+    });
+  });
+
+  app.post('/api/pricing/activate', (req: Request, res: Response) => {
+    const now = Date.now();
+    if (!promoConfig.enabled) {
+      res.status(409).json({
+        error: 'Las promociones dinámicas están desactivadas.',
+        serverTime: now,
+      });
+      return;
+    }
+
+    const rawSessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim() : '';
+    const sessionId =
+      rawSessionId.length >= 8 && rawSessionId.length <= 64
+        ? rawSessionId
+        : getServerCode('SES', 8);
+
+    const rawTrigger = req.body?.trigger;
+    const trigger: PromoTrigger =
+      rawTrigger === 'ruleta' || rawTrigger === 'carrito_abandonado'
+        ? rawTrigger
+        : 'primera_visita';
+
+    const existing = getValidSession(sessionId);
+    if (existing && trigger !== 'carrito_abandonado') {
+      res.json({ session: existing, serverTime: now });
+      return;
+    }
+
+    let discountPct = promoConfig.defaultDiscountPct;
+    let label = isTriggerLabel(trigger);
+
+    if (trigger === 'carrito_abandonado') {
+      const rawToken = typeof req.body?.promoToken === 'string' ? req.body.promoToken.trim().toUpperCase() : '';
+      const record = rawToken ? recoveryTokens.get(rawToken) : undefined;
+      if (!record || record.used || record.expiresAt <= now) {
+        res.status(400).json({
+          error: 'Este enlace promocional no es válido, ya fue usado o expiró.',
+          serverTime: now,
+        });
+        return;
+      }
+      discountPct = record.discountPct;
+      label = record.label || label;
+      record.used = true;
+      recoveryTokens.set(rawToken, record);
+    } else if (trigger === 'ruleta') {
+      if (!promoConfig.wheelEnabled) {
+        res.status(409).json({ error: 'La ruleta está desactivada.', serverTime: now });
+        return;
+      }
+      const allowed = promoConfig.wheelOptions;
+      // Pick server-authoritatively from configured wheel options
+      discountPct = allowed[crypto.randomInt(0, allowed.length)] ?? promoConfig.defaultDiscountPct;
+    }
+
+    const newSession: ServerDiscountSession = {
+      sessionId,
+      discountPct: clampIntServer(discountPct, 1, 70, promoConfig.defaultDiscountPct),
+      promoCode: getServerCode(trigger === 'carrito_abandonado' ? 'REC' : 'BIENV', 3),
+      trigger,
+      label,
+      startedAt: now,
+      expiresAt: now + getDurationMs(promoConfig),
+      used: false,
+    };
+    userDiscounts.set(sessionId, newSession);
+
+    res.status(201).json({
+      session: newSession,
+      serverTime: now,
+    });
+  });
+
+  app.post('/api/pricing/abandoned-token', (req: Request, res: Response) => {
+    const now = Date.now();
+    if (!promoConfig.enabled) {
+      res.status(409).json({ error: 'Promociones desactivadas.' });
+      return;
+    }
+    const token = getServerCode('REC', 5);
+    const expiresAt = now + getDurationMs(promoConfig);
+    const record: ServerRecoveryToken = {
+      token,
+      discountPct: promoConfig.defaultDiscountPct,
+      label: 'Recuperación de carrito',
+      createdAt: now,
+      expiresAt,
+      used: false,
+    };
+    recoveryTokens.set(token, record);
+    res.status(201).json(record);
+  });
+
+  app.post('/api/pricing/checkout', (req: Request, res: Response) => {
+    const now = Date.now();
+    const rawItems = req.body?.items;
+    if (!Array.isArray(rawItems) || rawItems.length === 0 || rawItems.length > 100) {
+      res.status(400).json({ error: 'Carrito inválido.' });
+      return;
+    }
+
+    // Require authoritative catalog sync; reject if catalog is empty so prices cannot be forged
+    if (catalogPricing.size === 0) {
+      res.status(503).json({
+        error: 'Catálogo de precios pendiente de sincronizar.',
+        serverTime: now,
+      });
+      return;
+    }
+
+    const sessionId =
+      typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim().slice(0, 64) : '';
+    const redeem = Boolean(req.body?.redeem);
+    const session = promoConfig.enabled && sessionId ? getValidSession(sessionId) : null;
+
+    let totalUnits = 0;
+    let baseSubtotal = 0;
+    let manualOfferSavings = 0;
+    let personalDiscountAmount = 0;
+    let maxPersonalPct = 0;
+    let subtotalAfterItems = 0;
+
+    const lineItems: Array<{
+      productId: string;
+      title: string;
+      quantity: number;
+      unitBasePrice: number;
+      unitEffectivePrice: number;
+      minFloor: number;
+      baseLineTotal: number;
+      manualOfferLineSavings: number;
+      personalDiscountLineSavings: number;
+      personalDiscountPct: number;
+      eligibleForDynamic: boolean;
+    }> = [];
+
+    for (const raw of rawItems) {
+      const productId = typeof raw?.productId === 'string' ? raw.productId.trim() : '';
+      const quantity = clampIntServer(raw?.quantity, 1, 5000, 0);
+      if (!productId || quantity < 1) {
+        res.status(400).json({ error: 'Producto o cantidad inválida.' });
+        return;
+      }
+      const product = catalogPricing.get(productId);
+      if (!product) {
+        res.status(400).json({ error: `Producto no encontrado: ${productId}` });
+        return;
+      }
+
+      const unitBasePrice = Math.max(0, Math.round(product.priceFrom));
+      const baseLineTotal = unitBasePrice * quantity;
+      totalUnits += quantity;
+      baseSubtotal += baseLineTotal;
+
+      const hasManualOffer =
+        typeof product.offerPrice === 'number' &&
+        Number.isFinite(product.offerPrice) &&
+        product.offerPrice > 0 &&
+        product.offerPrice < unitBasePrice;
+      const manualUnit = hasManualOffer && product.offerPrice ? Math.round(product.offerPrice) : unitBasePrice;
+      const minFloor =
+        typeof product.precioMinimo === 'number' &&
+        Number.isFinite(product.precioMinimo) &&
+        product.precioMinimo > 0 &&
+        product.precioMinimo < unitBasePrice
+          ? Math.round(product.precioMinimo)
+          : 0;
+
+      let effectiveDynamicPct = 0;
+      if (session && product.aplicaPromoDinamica) {
+        const defaultCap =
+          session.trigger === 'ruleta' && promoConfig.wheelOptions.length > 0
+            ? Math.max(promoConfig.defaultDiscountPct, ...promoConfig.wheelOptions)
+            : promoConfig.defaultDiscountPct;
+        const cap =
+          typeof product.descuentoMaxPct === 'number' && product.descuentoMaxPct > 0
+            ? Math.min(70, product.descuentoMaxPct)
+            : defaultCap;
+        effectiveDynamicPct = Math.max(0, Math.min(session.discountPct, cap, 70));
+      }
+
+      const rawDynamicUnit =
+        effectiveDynamicPct > 0
+          ? Math.max(1, Math.round(unitBasePrice * (1 - effectiveDynamicPct / 100)))
+          : unitBasePrice;
+      const dynamicUnit =
+        effectiveDynamicPct > 0 && minFloor > 0
+          ? Math.max(minFloor, rawDynamicUnit)
+          : rawDynamicUnit;
+      const appliedDynamicPct =
+        effectiveDynamicPct > 0 && unitBasePrice > 0 && dynamicUnit < unitBasePrice
+          ? Math.round(((unitBasePrice - dynamicUnit) / unitBasePrice) * 100)
+          : 0;
+
+      let unitEffectivePrice = unitBasePrice;
+      let manualLineSavings = 0;
+      let personalLineSavings = 0;
+
+      if (appliedDynamicPct > 0 && dynamicUnit <= manualUnit && dynamicUnit < unitBasePrice) {
+        unitEffectivePrice = dynamicUnit;
+        personalLineSavings = (unitBasePrice - dynamicUnit) * quantity;
+        maxPersonalPct = Math.max(maxPersonalPct, appliedDynamicPct);
+      } else if (hasManualOffer) {
+        unitEffectivePrice = manualUnit;
+        manualLineSavings = (unitBasePrice - manualUnit) * quantity;
+      }
+
+      manualOfferSavings += manualLineSavings;
+      personalDiscountAmount += personalLineSavings;
+      subtotalAfterItems += unitEffectivePrice * quantity;
+
+      lineItems.push({
+        productId: product.id,
+        title: product.title,
+        quantity,
+        unitBasePrice,
+        unitEffectivePrice,
+        minFloor,
+        baseLineTotal,
+        manualOfferLineSavings: manualLineSavings,
+        personalDiscountLineSavings: personalLineSavings,
+        personalDiscountPct: personalLineSavings > 0 ? appliedDynamicPct : 0,
+        eligibleForDynamic: product.aplicaPromoDinamica,
+      });
+    }
+
+    let volumeDiscountPct = 0;
+    let volumeDiscountAmount = 0;
+    if (
+      promoConfig.enabled &&
+      promoConfig.volumeDiscountEnabled &&
+      totalUnits >= promoConfig.volumeMinUnits &&
+      subtotalAfterItems > 0
+    ) {
+      volumeDiscountPct = clampIntServer(promoConfig.volumeDiscountPct, 1, 50, 5);
+      volumeDiscountAmount = lineItems.reduce((sum, line) => {
+        const lineTotalAfterItem = line.unitEffectivePrice * line.quantity;
+        const minLineTotal = line.minFloor > 0 ? line.minFloor * line.quantity : 0;
+        const rawVol = Math.round((lineTotalAfterItem * volumeDiscountPct) / 100);
+        const maxAllowed = Math.max(0, lineTotalAfterItem - minLineTotal);
+        return sum + Math.min(rawVol, maxAllowed);
+      }, 0);
+    }
+
+    const total = Math.max(0, subtotalAfterItems - volumeDiscountAmount);
+
+    if (redeem && session && personalDiscountAmount > 0) {
+      session.used = true;
+      userDiscounts.set(session.sessionId, session);
+    }
+
+    res.json({
+      items: lineItems,
+      totalUnits,
+      baseSubtotal,
+      manualOfferSavings,
+      personalDiscountPct: maxPersonalPct,
+      personalDiscountLabel:
+        personalDiscountAmount > 0 && session ? `${session.label} -${maxPersonalPct}%` : null,
+      personalDiscountAmount,
+      volumeDiscountPct,
+      volumeDiscountAmount,
+      total,
+      promoCode: personalDiscountAmount > 0 && session ? session.promoCode : null,
+      expiresAt: session && !session.used ? session.expiresAt : null,
+      serverTime: now,
+    });
+  });
+
+  app.put('/api/admin/promo-config', (req: Request, res: Response) => {
+    const token = extractBearerToken(req);
+    if (!isTokenValid(token)) {
+      res.status(401).json({ error: 'No autorizado.' });
+      return;
+    }
+    promoConfig = sanitizeServerConfig(req.body?.config);
+    res.json({ config: promoConfig, serverTime: Date.now() });
+  });
+
+  app.put('/api/admin/catalog-pricing', (req: Request, res: Response) => {
+    const token = extractBearerToken(req);
+    if (!isTokenValid(token)) {
+      res.status(401).json({ error: 'No autorizado.' });
+      return;
+    }
+    const list = req.body?.products;
+    if (!Array.isArray(list)) {
+      res.status(400).json({ error: 'Lista de productos inválida.' });
+      return;
+    }
+    catalogPricing.clear();
+    for (const raw of list) {
+      const id = typeof raw?.id === 'string' ? raw.id.trim() : '';
+      const priceFrom = Number(raw?.priceFrom);
+      if (!id || !Number.isFinite(priceFrom) || priceFrom <= 0) continue;
+      catalogPricing.set(id, {
+        id,
+        title: typeof raw?.title === 'string' ? raw.title.slice(0, 140) : id,
+        priceFrom: Math.round(priceFrom),
+        offerPrice:
+          typeof raw?.offerPrice === 'number' && Number.isFinite(raw.offerPrice) && raw.offerPrice > 0
+            ? Math.round(raw.offerPrice)
+            : null,
+        aplicaPromoDinamica: raw?.aplicaPromoDinamica !== false,
+        descuentoMaxPct:
+          typeof raw?.descuentoMaxPct === 'number' &&
+          Number.isFinite(raw.descuentoMaxPct) &&
+          raw.descuentoMaxPct > 0
+            ? Math.min(70, Math.round(raw.descuentoMaxPct))
+            : null,
+        precioMinimo:
+          typeof raw?.precioMinimo === 'number' &&
+          Number.isFinite(raw.precioMinimo) &&
+          raw.precioMinimo > 0
+            ? Math.round(raw.precioMinimo)
+            : null,
+      });
+    }
+    res.json({ count: catalogPricing.size });
+  });
+
+  app.get('/api/admin/user-discounts', (req: Request, res: Response) => {
+    const token = extractBearerToken(req);
+    if (!isTokenValid(token)) {
+      res.status(401).json({ error: 'No autorizado.' });
+      return;
+    }
+    const sessions = Array.from(userDiscounts.values())
+      .sort((a, b) => b.startedAt - a.startedAt)
+      .slice(0, 100);
+    res.json({ sessions, serverTime: Date.now() });
+  });
+
+  app.post('/api/admin/recovery-link', (req: Request, res: Response) => {
+    const token = extractBearerToken(req);
+    if (!isTokenValid(token)) {
+      res.status(401).json({ error: 'No autorizado.' });
+      return;
+    }
+    const now = Date.now();
+    const discountPct = clampIntServer(
+      req.body?.discountPct,
+      1,
+      70,
+      promoConfig.defaultDiscountPct
+    );
+    const label =
+      typeof req.body?.label === 'string' && req.body.label.trim()
+        ? req.body.label.trim().slice(0, 60)
+        : 'Recuperación de carrito';
+    const recoveryCode = getServerCode('REC', 5);
+    const record: ServerRecoveryToken = {
+      token: recoveryCode,
+      discountPct,
+      label,
+      createdAt: now,
+      expiresAt: now + getDurationMs(promoConfig),
+      used: false,
+    };
+    recoveryTokens.set(recoveryCode, record);
+    res.status(201).json(record);
+  });
+
   const isProd = process.env.NODE_ENV === 'production';
 
   if (isProd) {

@@ -14,15 +14,15 @@ import {
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { deleteDesigns } from './lib/designs';
-import { flyToCart } from './lib/flyToCart';
-import { readSpin, type Spin } from './lib/ruleta';
-import { Ruleta } from './components/Ruleta';
-import { PrizeTicket } from './components/PrizeTicket';
-import { readSticker } from './lib/sticker';
 import { disablePush, setHomeScreenIcon } from './lib/push';
 import { AdminLoginModal, type AdminAuthMode } from './components/AdminLoginModal';
 import { AdminPanel } from './components/AdminPanel';
 import { CartDrawer } from './components/CartDrawer';
+import {
+  buildFlyingCartItem,
+  CartFlyOverlay,
+  type FlyingCartItem,
+} from './components/CartFlyOverlay';
 import { FolderSection } from './components/FolderSection';
 import { Header } from './components/Header';
 import { HeroShowcase } from './components/HeroShowcase';
@@ -36,12 +36,23 @@ import {
   type CatalogFilter,
 } from './components/ProductCatalogSection';
 import { ProductDetailModal } from './components/ProductDetailModal';
+import { PromoTimerBar } from './components/PromoTimerBar';
 import { QuoteModal } from './components/QuoteModal';
 import { LazyStudio3D } from './components/LazyStudio3D';
+import { WelcomePromoModal } from './components/WelcomePromoModal';
 import { DEFAULT_SETTINGS, ORDER_STEPS, PRODUCTS, TRUST_ITEMS } from './data/iluminaData';
+import {
+  activatePromoSession,
+  fetchPricingState,
+  getOrCreatePromoSessionId,
+  loadLocalPromoConfig,
+  saveLocalPromoConfig,
+  syncAdminCatalogToServer,
+  syncAdminPromoConfigToServer,
+} from './lib/promoApi';
 import { sanitizeLogoUrl } from './utils/imageCompress';
+import { isDiscountSessionActive, sanitizePromoConfig } from './utils/pricing';
 import { getEffectiveOffer } from './utils/productTheme';
-import { applyPromo } from './utils/promo';
 import {
   loadSavedTheme,
   SITE_THEMES,
@@ -58,9 +69,14 @@ import type {
   PreloadedDesign,
   ProductId,
   ProductItem,
+  PromoConfig,
+  PromoTrigger,
   StoreOrder,
   StoreSettings,
+  UserDiscountSession,
 } from './types';
+
+const WELCOME_PROMO_DISMISSED_KEY = 'ilumina_welcome_promo_dismissed_v1';
 
 const CART_STORAGE_KEY = 'ilumina_estudio_cart_v1';
 const PRODUCTS_STORAGE_KEY = 'ilumina_estudio_products_v1';
@@ -120,6 +136,10 @@ function loadSavedProducts(): ProductItem[] {
     if (!Array.isArray(parsed) || parsed.length === 0) return PRODUCTS;
     return parsed.map((item) => ({
       ...item,
+      visible: item?.visible !== false,
+      gallery: Array.isArray(item?.gallery)
+        ? item.gallery.filter((src: unknown): src is string => typeof src === 'string' && src.length > 0)
+        : undefined,
       stock: typeof item?.stock === 'number' && Number.isFinite(item.stock) ? item.stock : 15,
       offerPrice:
         typeof item?.offerPrice === 'number' && Number.isFinite(item.offerPrice)
@@ -139,8 +159,7 @@ function loadSavedCart(catalog: ProductItem[]): CartItem[] {
     if (!Array.isArray(parsed)) return [];
     return parsed.map((item) => {
       const matched = catalog.find((p) => p.id === item.productId);
-      const fallbackPrice =
-        matched && hasActiveOffer(matched) ? matched.offerPrice : matched?.priceFrom ?? 250;
+      const fallbackPrice = matched?.priceFrom ?? 250;
       return {
         ...item,
         priceFrom: typeof item.priceFrom === 'number' ? item.priceFrom : fallbackPrice,
@@ -184,9 +203,6 @@ function loadSavedSettings(): StoreSettings {
           ? parsed.deliveryNote
           : DEFAULT_SETTINGS.deliveryNote,
       logoUrl: sanitizeLogoUrl(parsed.logoUrl),
-      promoEnabled: parsed.promoEnabled === true,
-      ruletaEnabled: parsed.ruletaEnabled !== false,
-      promoPct: Number(parsed.promoPct) || 0,
       logoHeight:
         typeof (parsed.logoHeight ?? parsed.logoSize) === 'number'
           ? Math.min(60, Math.max(28, Math.round(parsed.logoHeight ?? parsed.logoSize)))
@@ -273,6 +289,15 @@ export default function App() {
     nonce: number;
   } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [flyingItems, setFlyingItems] = useState<FlyingCartItem[]>([]);
+  const [cartPulseNonce, setCartPulseNonce] = useState(0);
+  const [promoConfig, setPromoConfig] = useState<PromoConfig>(loadLocalPromoConfig);
+  const [promoSessionId] = useState<string>(() => getOrCreatePromoSessionId());
+  const [activeDiscountSession, setActiveDiscountSession] =
+    useState<UserDiscountSession | null>(null);
+  const [serverClockOffsetMs, setServerClockOffsetMs] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [welcomeModalOpen, setWelcomeModalOpen] = useState(false);
 
   const isInsideMobilePreview =
     typeof window !== 'undefined' &&
@@ -303,9 +328,17 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = siteTheme;
-    // La barra del navegador toma el color de la cabecera.
-    const surface = getComputedStyle(document.documentElement).getPropertyValue('--site-surface');
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', surface.trim());
+    const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (themeColorMeta) {
+      const colors: Record<SiteThemeId, string> = {
+        original: '#fafafb',
+        oscuro: '#090d16',
+        cian: '#e6f6fa',
+        magenta: '#fcecf3',
+        solar: '#fff6d6',
+      };
+      themeColorMeta.content = colors[siteTheme];
+    }
     try {
       window.localStorage.setItem(SITE_THEME_STORAGE_KEY, siteTheme);
     } catch {
@@ -313,63 +346,210 @@ export default function App() {
     }
   }, [siteTheme]);
 
+  // Keep the mobile floating dock active pill synced as the user scrolls between Catálogo and Estudio 3D.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
+    const studioEl = document.getElementById('estudio-3d');
+    const catalogEl = document.getElementById('productos');
+    if (!studioEl && !catalogEl) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          if (entry.target.id === 'estudio-3d') {
+            setMobileNavTab('estudio3d');
+          } else if (entry.target.id === 'productos') {
+            setMobileNavTab((prev) => (prev === 'estudio3d' ? 'tienda' : prev));
+          }
+        }
+      },
+      { rootMargin: '-38% 0px -38% 0px', threshold: 0.05 }
+    );
+
+    if (studioEl) observer.observe(studioEl);
+    if (catalogEl) observer.observe(catalogEl);
+    return () => observer.disconnect();
+  }, []);
+
   const [remoteReady, setRemoteReady] = useState(false);
 
   // Catálogo, ajustes y portada: se leen de Supabase para todos los visitantes.
   useEffect(() => {
-    supabase.from('site_content').select('key,value').then(({ data, error }) => {
-      if (error) return;
-      for (const row of data ?? []) {
-        if (row.key === 'products') setProducts(row.value);
-        if (row.key === 'settings' && row.value && typeof row.value === 'object') {
-          const remote = row.value as Partial<StoreSettings>;
-          setSettings({
-            storeName:
-              typeof remote.storeName === 'string' && remote.storeName.trim()
-                ? remote.storeName
-                : DEFAULT_SETTINGS.storeName,
-            whatsappNumber:
-              typeof remote.whatsappNumber === 'string'
-                ? remote.whatsappNumber
-                : DEFAULT_SETTINGS.whatsappNumber,
-            deliveryNote:
-              typeof remote.deliveryNote === 'string' && remote.deliveryNote.trim()
-                ? remote.deliveryNote
-                : DEFAULT_SETTINGS.deliveryNote,
-            logoUrl: sanitizeLogoUrl(remote.logoUrl),
-            promoEnabled: remote.promoEnabled === true,
-            ruletaEnabled: remote.ruletaEnabled !== false,
-            promoPct: Number(remote.promoPct) || 0,
-            logoHeight:
-        typeof (remote.logoHeight ?? remote.logoSize) === 'number'
-          ? Math.min(60, Math.max(28, Math.round((remote.logoHeight ?? remote.logoSize)!)))
-                : DEFAULT_SETTINGS.logoHeight,
-          });
+    supabase
+      .from('site_content')
+      .select('key,value')
+      .then(({ data, error }) => {
+        if (!error) {
+          for (const row of data ?? []) {
+            if (row.key === 'products' && Array.isArray(row.value) && row.value.length > 0) {
+              setProducts(row.value);
+            }
+            if (row.key === 'settings' && row.value && typeof row.value === 'object') {
+              const remote = row.value as Partial<StoreSettings>;
+              setSettings({
+                storeName:
+                  typeof remote.storeName === 'string' && remote.storeName.trim()
+                    ? remote.storeName
+                    : DEFAULT_SETTINGS.storeName,
+                whatsappNumber:
+                  typeof remote.whatsappNumber === 'string'
+                    ? remote.whatsappNumber
+                    : DEFAULT_SETTINGS.whatsappNumber,
+                deliveryNote:
+                  typeof remote.deliveryNote === 'string' && remote.deliveryNote.trim()
+                    ? remote.deliveryNote
+                    : DEFAULT_SETTINGS.deliveryNote,
+                logoUrl: sanitizeLogoUrl(remote.logoUrl),
+                logoHeight:
+                  typeof remote.logoHeight === 'number' && Number.isFinite(remote.logoHeight)
+                    ? Math.min(60, Math.max(28, Math.round(remote.logoHeight)))
+                    : DEFAULT_SETTINGS.logoHeight,
+              });
+            }
+            if (row.key === 'hero' && row.value && typeof row.value === 'object') {
+              setHeroImages(row.value);
+            }
+            if (row.key === 'promo_config' && row.value) {
+              const sanitized = sanitizePromoConfig(row.value);
+              setPromoConfig(sanitized);
+              saveLocalPromoConfig(sanitized);
+            }
+          }
         }
-        if (row.key === 'hero') setHeroImages(row.value);
-      }
-      setRemoteReady(true);
-    });
+        setRemoteReady(true);
+      });
   }, []);
 
-  const [spin, setSpin] = useState<Spin | null>(() => readSpin());
-  const [ticketOpen, setTicketOpen] = useState(false);
-  // Al vencer la hora se vuelven a calcular los precios.
+  // Sincroniza estado de precios dinámicos + reloj del servidor + token ?promo=TOKEN
   useEffect(() => {
-    if (!spin || spin.expiresAt <= Date.now()) return;
-    // El teléfono puede dormir los temporizadores: se revisa cada segundo y al volver a la web.
-    const check = () => {
-      if (Date.now() >= spin.expiresAt) setSpin({ ...spin });
+    if (isInsideMobilePreview) return;
+    let cancelled = false;
+
+    const bootstrapPricing = async () => {
+      const localCfg = loadLocalPromoConfig();
+      const state = await fetchPricingState(promoSessionId, localCfg);
+      if (cancelled) return;
+      setServerClockOffsetMs(state.serverTime - Date.now());
+      setNowMs(state.serverTime);
+      if (state.serverAvailable) {
+        setPromoConfig(state.config);
+      }
+
+      // Check for abandoned-cart recovery link token (?promo=TOKEN)
+      let promoToken: string | null = null;
+      try {
+        const url = new URL(window.location.href);
+        promoToken = url.searchParams.get('promo');
+        if (promoToken) {
+          url.searchParams.delete('promo');
+          window.history.replaceState({}, '', url.toString());
+        }
+      } catch {
+        promoToken = null;
+      }
+
+      if (promoToken) {
+        const activated = await activatePromoSession({
+          sessionId: promoSessionId,
+          trigger: 'carrito_abandonado',
+          promoToken,
+          config: state.config,
+        });
+        if (cancelled) return;
+        setServerClockOffsetMs(activated.serverTime - Date.now());
+        setNowMs(activated.serverTime);
+        if (activated.session) {
+          setActiveDiscountSession(activated.session);
+          setToastMessage(`Descuento de -${activated.session.discountPct}% activado`);
+        } else if (activated.error) {
+          setToastMessage(activated.error);
+        }
+        return;
+      }
+
+      setActiveDiscountSession(state.activeSession);
     };
-    const id = window.setInterval(check, 1000);
-    document.addEventListener('visibilitychange', check);
-    window.addEventListener('pageshow', check);
+
+    void bootstrapPricing();
     return () => {
-      window.clearInterval(id);
-      document.removeEventListener('visibilitychange', check);
-      window.removeEventListener('pageshow', check);
+      cancelled = true;
     };
-  }, [spin]);
+  }, [promoSessionId, isInsideMobilePreview]);
+
+  // First-visit pop-up / spin wheel trigger (only when no active session exists & not dismissed)
+  useEffect(() => {
+    if (isInsideMobilePreview || adminOpen || !remoteReady) return;
+    if (!promoConfig.enabled || !promoConfig.wheelEnabled) return;
+    if (isDiscountSessionActive(activeDiscountSession, nowMs)) return;
+
+    let dismissed = false;
+    try {
+      dismissed = window.localStorage.getItem(WELCOME_PROMO_DISMISSED_KEY) === '1';
+    } catch {
+      dismissed = false;
+    }
+    if (dismissed) return;
+
+    const timer = window.setTimeout(() => {
+      setWelcomeModalOpen(true);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [promoConfig.enabled, promoConfig.wheelEnabled, activeDiscountSession, nowMs, isInsideMobilePreview, adminOpen, remoteReady]);
+
+  // 1-second real countdown tick only while a discount session is active
+  useEffect(() => {
+    if (!activeDiscountSession || activeDiscountSession.used) return;
+    const tick = window.setInterval(() => {
+      const serverNow = Date.now() + serverClockOffsetMs;
+      setNowMs(serverNow);
+      if (activeDiscountSession.expiresAt <= serverNow) {
+        setActiveDiscountSession(null);
+      }
+    }, 1000);
+    return () => window.clearInterval(tick);
+  }, [activeDiscountSession, serverClockOffsetMs]);
+
+  const handleActivatePromo = async (
+    trigger: PromoTrigger,
+    requestedPct?: number
+  ): Promise<UserDiscountSession | null> => {
+    const res = await activatePromoSession({
+      sessionId: promoSessionId,
+      trigger,
+      requestedPct,
+      config: promoConfig,
+    });
+    setServerClockOffsetMs(res.serverTime - Date.now());
+    setNowMs(res.serverTime);
+    if (res.session) {
+      setActiveDiscountSession(res.session);
+      try {
+        window.localStorage.setItem(WELCOME_PROMO_DISMISSED_KEY, '1');
+      } catch {
+        // Ignore storage errors
+      }
+      return res.session;
+    }
+    if (res.error) setToastMessage(res.error);
+    return null;
+  };
+
+  const handleUpdatePromoConfig = (next: PromoConfig) => {
+    const sanitized = sanitizePromoConfig(next);
+    setPromoConfig(sanitized);
+    saveLocalPromoConfig(sanitized);
+    void syncAdminPromoConfigToServer(sanitized, adminToken);
+    if (adminToken) {
+      supabase
+        .from('site_content')
+        .upsert([{ key: 'promo_config', value: sanitized }])
+        .then(({ error }) => {
+          if (error) setToastMessage('No se pudieron publicar las reglas dinámicas');
+        });
+    }
+    setToastMessage('Reglas de precios dinámicos actualizadas');
+  };
 
   // El dispositivo que ya entró con la contraseña sigue dentro al volver a abrir la web.
   useEffect(() => {
@@ -386,21 +566,23 @@ export default function App() {
   // Solo con sesión de administrador se publican los cambios.
   useEffect(() => {
     if (!adminToken || !remoteReady) return;
-    // Espera a que termine el cambio (p. ej. al deslizar el tamaño) antes de publicar.
+    // Espera a que termine de escribir antes de publicar.
     const timer = window.setTimeout(() => {
-      supabase
-        .from('site_content')
-        .upsert([
-          { key: 'products', value: products },
-          { key: 'settings', value: settings },
-          { key: 'hero', value: heroImages },
-        ])
-        .then(({ error }) => {
-          if (error) setToastMessage('No se pudieron publicar los cambios');
-        });
+    void syncAdminCatalogToServer(products, adminToken);
+    supabase
+      .from('site_content')
+      .upsert([
+        { key: 'products', value: products },
+        { key: 'settings', value: settings },
+        { key: 'hero', value: heroImages },
+        { key: 'promo_config', value: promoConfig },
+      ])
+      .then(({ error }) => {
+        if (error) setToastMessage('No se pudieron publicar los cambios');
+      });
     }, 700);
     return () => window.clearTimeout(timer);
-  }, [adminToken, remoteReady, products, settings, heroImages]);
+  }, [adminToken, remoteReady, products, settings, heroImages, promoConfig]);
 
   useEffect(() => {
     if (!adminToken) return;
@@ -539,29 +721,11 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
-  // La tienda ve los precios con rebaja; el panel edita los originales.
-  const ruletaOn = settings.ruletaEnabled !== false;
-  const wheel = ruletaOn && spin && spin.expiresAt > Date.now() ? spin : null;
-  const shopProducts = applyPromo(products, settings, wheel?.pct);
-  const regularProducts = applyPromo(products, settings);
-  // Marca en el carrito lo que lleva precio de ruleta, para revertirlo al vencer.
-  const withWheel = (item: CartItem): CartItem => {
-    const regular = regularProducts.find((p) => p.id === item.productId);
-    const discounted = shopProducts.find((p) => p.id === item.productId);
-    if (!wheel || !regular || !discounted) return item;
-    const basePrice = getEffectiveOffer(regular).price;
-    return getEffectiveOffer(discounted).price < basePrice
-      ? { ...item, basePrice, promoUntil: wheel.expiresAt }
-      : item;
-  };
-  const pricedCart = cart.map((item) =>
-    item.promoUntil && item.promoUntil <= Date.now()
-      ? { ...item, priceFrom: item.basePrice ?? item.priceFrom }
-      : item
-  );
+  const visibleProducts = products.filter((item) => item.visible !== false);
+  const heroPrimaryProduct = visibleProducts[0] ?? products[0];
 
   const activeDetailProduct = detailProductId
-    ? shopProducts.find((item) => item.id === detailProductId) ?? null
+    ? products.find((item) => item.id === detailProductId) ?? null
     : null;
 
   const openProductDetail = (productId: ProductId) => {
@@ -577,14 +741,34 @@ export default function App() {
     });
   };
 
-  const handleQuickAdd = (product: ProductItem) => {
-    const eff = getEffectiveOffer(product);
+  const launchFlyToCart = (
+    imageUrl: string | null,
+    colorHex: string,
+    title: string,
+    sourceRect?: DOMRect | null
+  ) => {
+    const flying = buildFlyingCartItem({ imageUrl, colorHex, title, sourceRect });
+    if (flying) {
+      setFlyingItems((prev) => [...prev, flying]);
+    } else {
+      setCartPulseNonce((prev) => prev + 1);
+    }
+  };
+
+  const handleFlyingItemLand = (id: string) => {
+    setFlyingItems((prev) => prev.filter((item) => item.id !== id));
+    setCartPulseNonce((prev) => prev + 1);
+  };
+
+  const handleQuickAdd = (product: ProductItem, sourceRect?: DOMRect | null) => {
+    const defaultOption = product.options[0] ?? 'Estándar';
     const newItem: CartItem = {
       id: `${product.id}-${Date.now()}`,
       productId: product.id,
       productTitle: product.title,
-      priceFrom: eff.price,
-      option: product.options[0] ?? 'Estándar',
+      // Always store precio_base; dynamic discounts are calculated on the fly
+      priceFrom: product.priceFrom,
+      option: defaultOption,
       colorBase: product.colorBaseOptions?.[0] ?? null,
       quantity: Math.max(product.minQty, 1),
       unitLabel: product.unitLabel,
@@ -594,10 +778,13 @@ export default function App() {
       previewDataUrl: null,
       notes: '',
     };
-    // El carrito no se abre solo: la foto vuela hacia él y el cliente sigue mirando.
-    flyToCart(product.image);
-    setCart((prev) => [withWheel(newItem), ...prev]);
-    setToastMessage(`Agregado: ${product.title}`);
+    setCart((prev) => [newItem, ...prev]);
+    launchFlyToCart(product.image ?? null, product.colorHex, product.title, sourceRect);
+    setToastMessage(
+      product.options.length > 1
+        ? `Agregado: ${product.title} (${defaultOption})`
+        : `Agregado: ${product.title}`
+    );
   };
 
   const openQuoteModal = (
@@ -609,14 +796,18 @@ export default function App() {
     setQuoteModalOpen(true);
   };
 
-  const handleAddToCart = (item: CartItem) => {
-    const image = item.previewDataUrl ?? products.find((p) => p.id === item.productId)?.image;
-    flyToCart(image);
-    const priced = withWheel(item);
-    setCart((prev) => [priced, ...prev]);
+  const handleAddToCart = (item: CartItem, sourceRect?: DOMRect | null) => {
+    setCart((prev) => [item, ...prev]);
     setQuoteModalOpen(false);
     setDetailProductId(null);
     setPreloadedDesign(null);
+    const matchedProduct = products.find((p) => p.id === item.productId);
+    const flyImage =
+      item.previewAngles?.[0]?.dataUrl ??
+      item.previewDataUrl ??
+      matchedProduct?.image ??
+      null;
+    launchFlyToCart(flyImage, item.colorHex, item.productTitle, sourceRect);
     setToastMessage(`Agregado: ${item.productTitle}`);
   };
 
@@ -650,6 +841,19 @@ export default function App() {
       }
       setToastMessage('Producto eliminado');
       return prev.filter((item) => item.id !== id);
+    });
+  };
+
+  const handleReorderProduct = (id: string, direction: 'up' | 'down') => {
+    setProducts((prev) => {
+      const idx = prev.findIndex((item) => item.id === id);
+      if (idx < 0) return prev;
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(idx, 1);
+      next.splice(targetIdx, 0, moved);
+      return next;
     });
   };
 
@@ -703,7 +907,12 @@ export default function App() {
     setToastMessage('Pedido eliminado');
   };
 
-  const handleRecordOrder = (customerName: string, items: CartItem[], total: number) => {
+  const handleRecordOrder = (
+    customerName: string,
+    items: CartItem[],
+    total: number,
+    discountSummary?: string | null
+  ) => {
     const summary = items
       .map((item) => `${item.quantity}× ${item.productTitle}`)
       .join(', ');
@@ -720,12 +929,13 @@ export default function App() {
       id: orderId,
       customerName: customerName.trim() || 'Cliente WhatsApp',
       itemsSummary:
-        (summary || 'Cotización por WhatsApp') + (readSticker() ? ` · Sticker ${readSticker()!.code}` : ''),
+        summary || 'Cotización por WhatsApp',
       itemCount: Math.max(1, itemCount),
       totalEstimate: Math.max(0, Number.isFinite(total) ? total : 0),
       status: 'pendiente',
       createdAt,
       designSpecs,
+      discountSummary: discountSummary ?? null,
       designs: items.flatMap((item) => (item.design ? [item.design] : [])),
       designItems: items.map((item) => {
         const catalogMatch = products.find((p) => p.id === item.productId);
@@ -868,7 +1078,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-svh flex flex-col theme-canvas">
+      <div className="min-h-[100dvh] flex flex-col theme-canvas">
         <PointerTrail />
 
         {/* Top scroll progress bar */}
@@ -879,7 +1089,7 @@ export default function App() {
         />
 
         <Header
-          products={shopProducts}
+          products={visibleProducts}
           cartCount={cart.length}
           siteTheme={siteTheme}
           logoUrl={settings.logoUrl}
@@ -891,6 +1101,13 @@ export default function App() {
           onSelectProduct={(id) => openProductDetail(id)}
           onOpenMobilePreview={() => setMobilePreviewOpen(true)}
           hideMobilePreviewButton={isInsideMobilePreview}
+          cartPulseNonce={cartPulseNonce}
+        />
+
+        <PromoTimerBar
+          config={promoConfig}
+          session={activeDiscountSession}
+          nowMs={nowMs}
         />
 
         <main className="flex-1">
@@ -900,7 +1117,7 @@ export default function App() {
             className="md:hidden relative overflow-hidden theme-surface px-3 pt-3 pb-10"
           >
             <div
-              className="relative overflow-hidden rounded-[32px] px-5 pt-6 pb-5 text-white shadow-[0_24px_50px_-22px_rgba(11,13,18,0.45)]"
+              className="relative overflow-hidden rounded-[32px] px-4 sm:px-5 pt-6 pb-5 text-white shadow-[0_24px_50px_-22px_rgba(11,13,18,0.45)]"
               style={{
                 background:
                   siteTheme === 'cian'
@@ -918,12 +1135,11 @@ export default function App() {
                 className="pointer-events-none absolute -right-12 top-10 h-52 w-52 rounded-full bg-white/12 blur-2xl"
               />
 
-              <p className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-white/18 px-3 py-1 text-[10px] font-extrabold tracking-[0.06em] uppercase text-white backdrop-blur-xs">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#FFD13B]" aria-hidden="true" />
-                <span>Tu idea, nuestra creación</span>
+              <p className="relative z-10 text-[11px] font-bold tracking-[0.08em] uppercase text-white/90">
+                Tu idea, nuestra creación
               </p>
 
-              <h1 className="relative z-10 mt-3.5 font-display text-[36px] font-extrabold tracking-[-0.035em] leading-[1.0] text-white">
+              <h1 className="relative z-10 mt-3.5 font-display text-[clamp(1.85rem,9vw,2.45rem)] font-extrabold tracking-[-0.035em] leading-[1.0] text-white">
                 Lo que imaginas,
                 <br />
                 impreso y
@@ -935,37 +1151,47 @@ export default function App() {
                 Sublimación, bordado e impresión DTF con acabados que destacan.
               </p>
 
-              <div className="relative z-10 mt-4 flex items-center gap-2.5">
-                <a
+              <div className="relative z-10 mt-4 flex flex-wrap items-center gap-2">
+                <motion.a
                   href="#productos"
-                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0B0D12] px-5 text-xs font-extrabold text-white shadow-md whitespace-nowrap"
+                  whileTap={{ scale: 0.95 }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 26 }}
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-[#0B0D12] ps-5 pe-4 text-xs font-extrabold text-white shadow-md whitespace-nowrap"
                 >
                   <span>Explorar catálogo</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
-                <a
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.4} absoluteStrokeWidth aria-hidden="true" />
+                </motion.a>
+                <motion.a
                   href="#estudio-3d"
-                  className="inline-flex h-10 items-center rounded-full bg-white/20 border border-white/30 px-4 text-xs font-bold text-white backdrop-blur-xs whitespace-nowrap"
+                  whileTap={{ scale: 0.95 }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 26 }}
+                  className="inline-flex h-11 items-center rounded-full bg-white/20 border border-white/30 px-4 text-xs font-bold text-white backdrop-blur-xs whitespace-nowrap"
                 >
                   Estudio 3D
-                </a>
+                </motion.a>
               </div>
 
               {/* Featured product focal card anchored inside mobile hero */}
-              {(heroImages.main || products[0]?.image) && (
-                <button
+              {(heroImages.main || heroPrimaryProduct?.image) && (
+                <motion.button
                   type="button"
-                  onClick={() => openProductDetail(products[0]?.id ?? 'camisetas')}
-                  aria-label="Ver producto destacado"
+                  whileTap={{ scale: 0.97 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+                  onClick={() => openProductDetail(heroPrimaryProduct?.id ?? 'camisetas')}
+                  aria-label={
+                    heroPrimaryProduct
+                      ? `Ver ${heroPrimaryProduct.title}`
+                      : 'Ver producto destacado'
+                  }
                   className="relative z-10 mt-5 block w-full overflow-hidden rounded-[24px] border-2 border-white/30 bg-white/10 shadow-[0_20px_38px_-16px_rgba(0,0,0,0.5)] cursor-pointer"
                 >
                   <img
-                    src={heroImages.main ?? products[0]?.image}
-                    alt={products[0]?.imageAlt ?? 'Producto destacado de Ilumina Estudio'}
+                    src={heroImages.main ?? heroPrimaryProduct?.image}
+                    alt={heroPrimaryProduct?.imageAlt ?? 'Producto destacado de Ilumina Estudio'}
                     referrerPolicy="no-referrer"
                     className="aspect-[16/10] w-full object-cover"
                   />
-                </button>
+                </motion.button>
               )}
 
               {/* Docked 3-perk soft-white trust strip matching center phone screen of reference */}
@@ -998,22 +1224,16 @@ export default function App() {
             id="inicio"
             className="hidden md:block theme-surface pt-10 pb-14 lg:pt-14 lg:pb-16 overflow-hidden"
           >
-            <div className="mx-auto max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] px-6 lg:px-10">
+            <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-10">
               <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-8">
                 <div className="lg:col-span-5">
                   <motion.p
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex items-center gap-2 text-xs font-bold tracking-[0.08em] uppercase theme-text"
+                    className="text-xs font-bold tracking-[0.08em] uppercase theme-subtle"
                   >
-                    <motion.span
-                      animate={{ scale: [1, 1.25, 1] }}
-                      transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
-                      className="h-2.5 w-2.5 rounded-full theme-accent-bg"
-                      aria-hidden="true"
-                    />
-                    <span>Tu idea, nuestra creación</span>
+                    Tu idea, nuestra creación
                   </motion.p>
 
                   <h1
@@ -1074,10 +1294,10 @@ export default function App() {
                       whileTap={{ scale: 0.96 }}
                       transition={{ type: 'spring', stiffness: 420, damping: 24 }}
                       onClick={() => openQuoteModal('camisetas')}
-                      className="inline-flex h-11 items-center gap-2 rounded-full theme-accent-bg px-6 text-sm font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex h-11 items-center gap-2 rounded-full theme-accent-bg ps-6 pe-5 text-sm font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <span>Subir mi diseño</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      <ArrowRight className="h-4 w-4" strokeWidth={2} absoluteStrokeWidth aria-hidden="true" />
                     </motion.button>
 
                     <motion.a
@@ -1085,10 +1305,10 @@ export default function App() {
                       whileHover={{ y: -2, scale: 1.02 }}
                       whileTap={{ scale: 0.96 }}
                       transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-                      className="inline-flex h-11 items-center gap-2 rounded-full bg-[#0B0D12] border border-white/15 px-6 text-sm font-semibold text-white hover:bg-[#1E2430] whitespace-nowrap shrink-0"
+                      className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--site-btn-bg)] ps-6 pe-5 text-sm font-semibold text-[var(--site-btn-text)] hover:bg-[var(--site-btn-hover)] transition-colors whitespace-nowrap shrink-0"
                     >
                       <span>Probar en 3D</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      <ArrowRight className="h-4 w-4" strokeWidth={2} absoluteStrokeWidth aria-hidden="true" />
                     </motion.a>
                   </motion.div>
                 </div>
@@ -1098,7 +1318,7 @@ export default function App() {
                   className="lg:col-span-7"
                 >
                   <HeroShowcase
-                    products={shopProducts}
+                    products={visibleProducts}
                     heroImages={heroImages}
                     scrollProgress={heroScrollProgress}
                     onSelectProduct={(id) => openProductDetail(id)}
@@ -1113,7 +1333,7 @@ export default function App() {
             aria-label="Ventajas de Ilumina Estudio"
             className="hidden md:block theme-trust-bar text-white pb-16 sm:pb-20"
           >
-            <div className="mx-auto max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] px-6 pt-5 pb-4 lg:px-10">
+            <div className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-5 pb-4 lg:px-10">
               <div className="grid grid-cols-2 gap-y-3 sm:grid-cols-4 sm:divide-x sm:divide-white/20">
                 {TRUST_ITEMS.map((item, idx) => {
                   const Icon = TRUST_ICONS[item.id];
@@ -1153,8 +1373,11 @@ export default function App() {
             zIndexClass="z-10"
           >
             <ProductCatalogSection
-              products={shopProducts}
+              products={visibleProducts}
               favorites={favorites}
+              promoConfig={promoConfig}
+              activeDiscountSession={activeDiscountSession}
+              nowMs={nowMs}
               externalFilter={externalCatalogFilter}
               onActiveFilterChange={(filter) => {
                 setMobileNavTab(filter === 'favoritos' ? 'favoritos' : 'tienda');
@@ -1162,6 +1385,7 @@ export default function App() {
               onToggleFavorite={handleToggleFavorite}
               onOpenProduct={openProductDetail}
               onQuickAdd={handleQuickAdd}
+              onOpenWelcomePromo={() => setWelcomeModalOpen(true)}
             />
           </FolderSection>
 
@@ -1197,7 +1421,7 @@ export default function App() {
             zIndexClass="z-30"
           >
             <section className="pt-12 pb-24 lg:pt-14 lg:pb-28">
-              <div className="mx-auto max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] px-6 lg:px-10">
+              <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-10">
                 <div className="grid gap-6 lg:grid-cols-12 items-stretch">
                   <motion.div
                     initial={{ opacity: 0, x: -20, y: 14 }}
@@ -1217,17 +1441,13 @@ export default function App() {
                     whileInView={{ opacity: 1, x: 0, y: 0 }}
                     viewport={{ once: true, amount: 0.18 }}
                     transition={{ duration: 0.48, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="lg:col-span-5 flex flex-col justify-between rounded-3xl border theme-card p-7 sm:p-8 shadow-[0_8px_28px_-20px_rgba(11,13,18,0.16)]"
+                    className="lg:col-span-5 flex flex-col justify-between rounded-3xl border theme-card p-5 sm:p-8 shadow-[0_8px_28px_-20px_rgba(11,13,18,0.16)]"
                   >
                     <div>
-                      <p className="flex items-center gap-2 text-[11px] font-extrabold tracking-[0.08em] uppercase theme-text">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full theme-accent-bg"
-                          aria-hidden="true"
-                        />
-                        <span>Proceso de compra</span>
+                      <p className="text-[11px] font-bold tracking-[0.1em] uppercase theme-subtle">
+                        Proceso de compra
                       </p>
-                      <h2 className="mt-2.5 font-display text-3xl sm:text-[34px] font-extrabold tracking-[-0.03em] leading-[1.05] theme-text">
+                      <h2 className="mt-2 font-display text-3xl sm:text-[34px] font-extrabold tracking-[-0.03em] leading-[1.05] theme-text">
                         Así de fácil
                         <br />
                         es <span className="theme-accent">pedir.</span>
@@ -1258,19 +1478,12 @@ export default function App() {
                               {step.number}
                             </motion.span>
                             {index < ORDER_STEPS.length - 1 && (
-                              <motion.span
+                              <span
                                 aria-hidden="true"
-                                animate={{ x: [0, 4, 0] }}
-                                transition={{
-                                  duration: 2.2,
-                                  repeat: Infinity,
-                                  ease: 'easeInOut',
-                                  delay: index * 0.35,
-                                }}
                                 className="hidden sm:block absolute -right-2.5 top-2.5"
                               >
                                 <ArrowRight className="h-4 w-4 theme-subtle" />
-                              </motion.span>
+                              </span>
                             )}
                           </div>
                           <h3 className="mt-2.5 text-sm font-bold theme-text leading-snug">
@@ -1303,7 +1516,7 @@ export default function App() {
           >
             <section
               ref={ctaBannerRef}
-              className="relative overflow-hidden bg-[#0B0D12] text-white border-b border-white/10 rounded-t-[30px] sm:rounded-t-[38px]"
+              className="relative overflow-hidden bg-[#0B0D12] text-white border-y border-white/10 rounded-t-[30px] sm:rounded-t-[38px]"
             >
               <motion.svg
                 aria-hidden="true"
@@ -1319,13 +1532,13 @@ export default function App() {
                 <path d="M110 108L76 166H144L110 108Z" fill="currentColor" />
               </motion.svg>
 
-              <div className="relative z-10 mx-auto max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] px-6 py-12 lg:px-10 lg:py-16">
+              <div className="relative z-10 mx-auto max-w-[1200px] px-4 sm:px-6 py-12 lg:px-10 lg:py-16">
                 <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
                   <div className="lg:pl-16">
-                    <span className="inline-block rounded-full bg-[#FFD13B] px-3 py-1 text-[11px] font-extrabold tracking-[0.04em] uppercase text-[#0B0D12]">
+                    <p className="text-[11px] font-bold tracking-[0.1em] uppercase text-[#FFD13B]">
                       Hagamos algo increíble
-                    </span>
-                    <h2 className="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] leading-[1.08] text-white">
+                    </p>
+                    <h2 className="mt-2.5 font-display text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] leading-[1.06] text-white">
                       Tu próxima idea
                       <br />
                       empieza <span className="text-[#EE3B88]">aquí.</span>
@@ -1343,11 +1556,11 @@ export default function App() {
                       whileHover={{ y: -2, scale: 1.03 }}
                       whileTap={{ scale: 0.96 }}
                       transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-                      className="inline-flex h-12 items-center justify-center gap-2.5 rounded-full bg-[#16A34A] px-6 text-sm font-bold text-white transition-colors hover:bg-[#15803D] whitespace-nowrap shrink-0"
+                      className="inline-flex h-12 w-full sm:w-auto max-w-full items-center justify-center gap-2.5 rounded-full bg-[#15803D] ps-5 pe-5 text-sm font-bold text-white transition-colors hover:bg-[#166534] whitespace-nowrap shrink-0"
                     >
-                      <MessageCircle className="h-5 w-5" aria-hidden="true" />
+                      <MessageCircle className="h-5 w-5" strokeWidth={2.2} absoluteStrokeWidth aria-hidden="true" />
                       <span>Hablemos por WhatsApp</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      <ArrowRight className="h-4 w-4" strokeWidth={2.2} absoluteStrokeWidth aria-hidden="true" />
                     </motion.a>
                   </div>
                 </div>
@@ -1356,88 +1569,74 @@ export default function App() {
           </FolderSection>
         </main>
 
-        {/* Bottom footer bar (extra bottom padding on mobile so floating dock never overlaps) */}
-        <footer className="bg-[#0B0D12] text-gray-300 pb-24 md:pb-0">
-          <div className="mx-auto flex max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] flex-col gap-5 px-6 py-6 md:flex-row md:items-center md:justify-between lg:px-10">
-            <a href="#inicio" aria-label={`${settings.storeName} — Volver arriba`} className="w-fit">
+        {/* Bottom footer bar (extra safe-area bottom padding on mobile so floating dock never overlaps) */}
+        <footer className="bg-[#0B0D12] text-gray-300 pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-0">
+          <div className="mx-auto flex max-w-[1200px] flex-col gap-5 px-4 sm:px-6 py-6 md:flex-row md:items-center md:justify-between lg:px-10">
+            <button
+              type="button"
+              onClick={handleOpenAdmin}
+              aria-label={settings.storeName}
+              className="inline-flex min-h-[44px] w-fit items-center cursor-pointer transition-opacity hover:opacity-85 active:scale-[0.98]"
+            >
               <IluminaLogo
                 inverted
                 logoUrl={settings.logoUrl}
                 logoHeight={settings.logoHeight}
                 alt={settings.storeName}
               />
-            </a>
+            </button>
 
             <nav
               aria-label="Enlaces del pie de página"
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-gray-300"
+              className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-medium text-gray-300"
             >
-              <a href="#productos" className="hover:text-white transition-colors">
+              <a href="#productos" className="inline-flex min-h-[44px] md:min-h-0 items-center hover:text-white transition-colors">
                 Productos
               </a>
-              <span aria-hidden="true" className="text-white/25">
-                |
-              </span>
-              <a href="#estudio-3d" className="hover:text-white transition-colors">
+              <a href="#estudio-3d" className="inline-flex min-h-[44px] md:min-h-0 items-center hover:text-white transition-colors">
                 Estudio 3D
               </a>
-              <span aria-hidden="true" className="text-white/25">
-                |
-              </span>
-              <a href="#personaliza" className="hover:text-white transition-colors">
+              <a href="#personaliza" className="inline-flex min-h-[44px] md:min-h-0 items-center hover:text-white transition-colors">
                 Personaliza
               </a>
-              <span aria-hidden="true" className="text-white/25">
-                |
-              </span>
-              <a href="#como-pedir" className="hover:text-white transition-colors">
+              <a href="#como-pedir" className="inline-flex min-h-[44px] md:min-h-0 items-center hover:text-white transition-colors">
                 Cómo pedir
               </a>
-              <span aria-hidden="true" className="text-white/25">
-                |
-              </span>
-              <button
-                type="button"
-                onClick={handleOpenAdmin}
-                className="hover:text-white transition-colors cursor-pointer"
-              >
-                Admin
-              </button>
             </nav>
 
             <div className="flex flex-wrap items-center gap-5">
-              <div className="flex items-center gap-3.5 text-gray-300">
+              <div className="flex items-center gap-2 text-gray-300">
                 <a
                   href="#contacto"
                   aria-label="Instagram"
-                  className="hover:text-white transition-colors"
+                  className="inline-flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white transition-colors"
                 >
                   <Instagram className="h-4 w-4" />
                 </a>
                 <a
                   href="#contacto"
                   aria-label="TikTok"
-                  className="hover:text-white transition-colors"
+                  className="inline-flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white transition-colors"
                 >
                   <Music2 className="h-4 w-4" />
                 </a>
                 <a
                   href="#contacto"
                   aria-label="Facebook"
-                  className="hover:text-white transition-colors"
+                  className="inline-flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white transition-colors"
                 >
                   <Facebook className="h-4 w-4" />
                 </a>
                 <a
                   href="#contacto"
                   aria-label="YouTube"
-                  className="hover:text-white transition-colors"
+                  className="inline-flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white transition-colors"
                 >
                   <Youtube className="h-4 w-4" />
                 </a>
               </div>
               <span className="text-xs text-gray-400">
-                © {new Date().getFullYear()} Ilumina Estudio. Todos los derechos reservados.
+                © {new Date().getFullYear()} Ilumina Estudio.
               </span>
             </div>
           </div>
@@ -1446,8 +1645,13 @@ export default function App() {
         <ProductDetailModal
           open={activeDetailProduct !== null}
           product={activeDetailProduct}
+          allProducts={visibleProducts}
           isFavorite={activeDetailProduct ? favorites.includes(activeDetailProduct.id) : false}
+          promoConfig={promoConfig}
+          activeDiscountSession={activeDiscountSession}
+          nowMs={nowMs}
           onToggleFavorite={handleToggleFavorite}
+          onSelectProduct={openProductDetail}
           onClose={() => setDetailProductId(null)}
           onAddToCart={handleAddToCart}
           onCustomizeWithDesign={(id) => openQuoteModal(id)}
@@ -1455,7 +1659,7 @@ export default function App() {
 
         <QuoteModal
           open={quoteModalOpen}
-          products={shopProducts}
+          products={visibleProducts.length > 0 ? visibleProducts : products}
           initialProductId={quoteProductId}
           preloadedDesign={preloadedDesign}
           onClose={() => {
@@ -1467,8 +1671,13 @@ export default function App() {
 
         <CartDrawer
           open={cartOpen}
-          items={pricedCart}
+          items={cart}
           productImages={Object.fromEntries(products.map((p) => [p.id, p.image]))}
+          products={products}
+          promoConfig={promoConfig}
+          activeDiscountSession={activeDiscountSession}
+          promoSessionId={promoSessionId}
+          nowMs={nowMs}
           whatsappNumber={settings.whatsappNumber}
           onClose={() => setCartOpen(false)}
           onUpdateQty={handleUpdateQty}
@@ -1479,6 +1688,20 @@ export default function App() {
             openQuoteModal(products[0]?.id ?? 'camisetas');
           }}
           onRecordOrder={handleRecordOrder}
+        />
+
+        <WelcomePromoModal
+          open={welcomeModalOpen}
+          config={promoConfig}
+          onClose={() => {
+            setWelcomeModalOpen(false);
+            try {
+              window.localStorage.setItem(WELCOME_PROMO_DISMISSED_KEY, '1');
+            } catch {
+              // Ignore storage errors
+            }
+          }}
+          onActivate={handleActivatePromo}
         />
 
         <AdminLoginModal
@@ -1494,6 +1717,8 @@ export default function App() {
           visits={visits}
           settings={settings}
           heroImages={heroImages}
+          promoConfig={promoConfig}
+          onUpdatePromoConfig={handleUpdatePromoConfig}
           adminToken={adminToken}
           adminAuthMode={adminAuthMode}
           onPasswordChanged={(nextToken) => {
@@ -1505,6 +1730,10 @@ export default function App() {
           onAddProduct={handleAddProduct}
           onUpdateProduct={handleUpdateProduct}
           onDeleteProduct={handleDeleteProduct}
+          onReorderProduct={handleReorderProduct}
+          onOpenMobilePreview={
+            isInsideMobilePreview ? undefined : () => setMobilePreviewOpen(true)
+          }
           onResetCatalog={handleResetCatalog}
           onUpdateOrderStatus={handleUpdateOrderStatus}
           onAddManualOrder={handleAddManualOrder}
@@ -1519,27 +1748,9 @@ export default function App() {
           onClose={() => setMobilePreviewOpen(false)}
         />
 
-      {ruletaOn && !adminOpen && !cartOpen && <Ruleta spin={spin} onWin={setSpin} onPrize={() => setTicketOpen(true)} />}
-      {ticketOpen && wheel && !adminOpen && !cartOpen && (
-        <PrizeTicket
-          spin={wheel}
-          products={shopProducts
-            .filter((p) => getEffectiveOffer(p).hasOffer)
-            .sort((a, b) => b.priceFrom - a.priceFrom)
-            .slice(0, 3)}
-          onAdd={handleQuickAdd}
-          onClose={() => setTicketOpen(false)}
-        />
-      )}
 
         <MobileBottomNav
-          activeTab={
-            cartOpen
-              ? 'carrito'
-              : adminOpen || adminLoginOpen
-                ? 'admin'
-                : mobileNavTab
-          }
+          activeTab={cartOpen ? 'carrito' : mobileNavTab}
           favoriteCount={favorites.length}
           cartCount={cart.length}
           siteTheme={siteTheme}
@@ -1551,6 +1762,10 @@ export default function App() {
             }));
             document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth' });
           }}
+          onSelectEstudio3D={() => {
+            setMobileNavTab('estudio3d');
+            document.getElementById('estudio-3d')?.scrollIntoView({ behavior: 'smooth' });
+          }}
           onSelectFavoritos={() => {
             setMobileNavTab('favoritos');
             setExternalCatalogFilter((prev) => ({
@@ -1560,13 +1775,15 @@ export default function App() {
             document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth' });
           }}
           onSelectCarrito={() => setCartOpen(true)}
-          onSelectAdmin={handleOpenAdmin}
+          cartPulseNonce={cartPulseNonce}
         />
+
+        <CartFlyOverlay items={flyingItems} onLand={handleFlyingItemLand} />
 
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 left-1/2 z-50 -translate-x-1/2"
+          className="pointer-events-none fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-5 left-1/2 z-50 -translate-x-1/2"
         >
           {toastMessage && !cartOpen && (
             <div className="animate-settle rounded-full bg-[#0B0D12] px-5 py-2.5 text-sm font-medium text-white shadow-lg whitespace-nowrap">

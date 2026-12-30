@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Check, ChevronDown, Menu, Palette, ShoppingCart, Smartphone, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Menu, Palette, ShoppingCart, X } from 'lucide-react';
 import { SUBLIMATION_GROUPS } from '../data/iluminaData';
 import type { ProductId, ProductItem } from '../types';
 import { SITE_THEMES, type SiteThemeId } from '../utils/siteThemes';
@@ -19,6 +19,7 @@ interface HeaderProps {
   onSelectProduct: (id: ProductId) => void;
   onOpenMobilePreview?: () => void;
   hideMobilePreviewButton?: boolean;
+  cartPulseNonce?: number;
 }
 
 export function Header({
@@ -34,6 +35,7 @@ export function Header({
   onSelectProduct,
   onOpenMobilePreview,
   hideMobilePreviewButton = false,
+  cartPulseNonce = 0,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [productsMenuOpen, setProductsMenuOpen] = useState(false);
@@ -42,6 +44,7 @@ export function Header({
   const [scrolled, setScrolled] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const themeMenuRef = useRef<HTMLDivElement | null>(null);
+  const mobileMenuBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const sublimationProducts = products.filter((p) => Boolean(p.sublimationGroup));
   const otherServices = products.filter((p) => !p.sublimationGroup);
@@ -89,6 +92,20 @@ export function Header({
     };
   }, [themeMenuOpen]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        window.requestAnimationFrame(() => {
+          mobileMenuBtnRef.current?.focus();
+        });
+      }
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [menuOpen]);
+
   const chooseProduct = (id: ProductId) => {
     setProductsMenuOpen(false);
     setMenuOpen(false);
@@ -100,19 +117,24 @@ export function Header({
 
   return (
     <header
-      className={`sticky top-0 z-40 border-b pt-[env(safe-area-inset-top,0px)] theme-header ${
-        scrolled ? 'backdrop-blur-md shadow-[0_6px_24px_-18px_rgba(11,13,18,0.22)]' : ''
+      className={`ios-glass sticky top-0 z-40 border-b theme-header ${
+        scrolled ? 'shadow-[0_6px_24px_-18px_rgba(11,13,18,0.26)]' : ''
       }`}
     >
-      <div className="mx-auto flex h-[72px] max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] items-center justify-between gap-2 sm:gap-8 px-4 sm:px-6 lg:px-10">
-        <a href="#inicio" className="shrink-0" aria-label={`${storeName} — Inicio`}>
+      <div className="mx-auto flex h-[58px] md:h-[72px] max-w-[1200px] items-center justify-between gap-2 sm:gap-8 px-4 sm:px-6 lg:px-10">
+        <button
+          type="button"
+          onClick={onOpenAdmin}
+          className="inline-flex min-h-[44px] items-center shrink-0 cursor-pointer transition-opacity hover:opacity-85 active:scale-[0.98]"
+          aria-label={storeName}
+        >
           <IluminaLogo
             inverted={siteTheme === 'oscuro'}
             logoUrl={logoUrl}
             logoHeight={logoHeight}
             alt={storeName}
           />
-        </a>
+        </button>
 
         <nav
           aria-label="Navegación principal"
@@ -144,18 +166,18 @@ export function Header({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 6, scale: 0.98 }}
                   transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                  className="fixed left-1/2 top-[76px] z-50 w-[min(92vw,760px)] -translate-x-1/2 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_24px_56px_-18px_rgba(11,13,18,0.22)]"
+                  className="fixed left-1/2 top-[76px] z-50 w-[min(92vw,760px)] -translate-x-1/2 overflow-hidden rounded-2xl border theme-card shadow-[0_24px_56px_-18px_rgba(11,13,18,0.28)]"
                 >
-                  <div className="flex items-center justify-between border-b border-gray-100 bg-[#FAFAFB] px-6 py-3.5">
+                  <div className="flex items-center justify-between border-b border-[var(--site-border)] theme-surface px-6 py-3.5">
                     <div>
-                      <p className="font-display text-sm font-extrabold tracking-tight text-[#0B0D12]">
+                      <p className="font-display text-sm font-extrabold tracking-tight theme-text">
                         Productos de sublimación
                       </p>
-                      <p className="text-xs text-[#475467]">
+                      <p className="text-xs theme-subtle">
                         Elige cualquiera para subir tu diseño y cotizar al instante
                       </p>
                     </div>
-                    <span className="text-xs font-semibold tabular-nums text-[#007A94]">
+                    <span className="text-xs font-semibold tabular-nums theme-accent-2">
                       {sublimationProducts.length} productos
                     </span>
                   </div>
@@ -167,7 +189,7 @@ export function Header({
                       );
                       return (
                         <div key={group}>
-                          <h3 className="mb-2.5 text-[11px] font-extrabold tracking-[0.06em] uppercase text-[#475467]">
+                          <h3 className="mb-2.5 text-[11px] font-extrabold tracking-[0.06em] uppercase theme-subtle">
                             {group}
                           </h3>
                           <ul className="space-y-1">
@@ -177,12 +199,16 @@ export function Header({
                                   type="button"
                                   role="menuitem"
                                   onClick={() => chooseProduct(item.id)}
-                                  className="group flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-[#00A8C8]/10 cursor-pointer"
+                                  className={`group flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                                    siteTheme === 'oscuro'
+                                      ? 'hover:bg-white/8'
+                                      : 'hover:bg-[#00A8C8]/10'
+                                  }`}
                                 >
-                                  <span className="text-sm font-medium text-[#0B0D12] group-hover:text-[#00647A] truncate">
+                                  <span className="text-sm font-medium theme-text truncate">
                                     {item.title}
                                   </span>
-                                  <span className="text-xs font-bold tabular-nums text-[#D1116B] shrink-0">
+                                  <span className="text-xs font-bold tabular-nums theme-muted shrink-0">
                                     {item.priceLabel}
                                   </span>
                                 </button>
@@ -194,16 +220,16 @@ export function Header({
                     })}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 bg-[#FAFAFB] px-6 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--site-border)] theme-surface px-6 py-3">
                     <div className="flex flex-wrap items-center gap-4 text-xs">
-                      <span className="font-medium text-[#475467]">Otras técnicas:</span>
+                      <span className="font-medium theme-subtle">Otras técnicas:</span>
                       {otherServices.map((svc) => (
                         <button
                           key={svc.id}
                           type="button"
                           role="menuitem"
                           onClick={() => chooseProduct(svc.id)}
-                          className="inline-flex items-center gap-1.5 font-semibold text-[#0B0D12] hover:text-[#D1116B] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 font-semibold theme-text hover:text-[var(--site-accent)] transition-colors cursor-pointer"
                         >
                           <span
                             className="h-2 w-2 rounded-full"
@@ -217,17 +243,14 @@ export function Header({
                       ))}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProductsMenuOpen(false);
-                        onOpenAdmin();
-                      }}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#0B0D12] hover:text-[#D1116B] whitespace-nowrap cursor-pointer"
+                    <a
+                      href="#productos"
+                      onClick={() => setProductsMenuOpen(false)}
+                      className="inline-flex items-center gap-1 text-xs font-bold theme-text hover:opacity-70 whitespace-nowrap cursor-pointer"
                     >
-                      <span>Administrar catálogo</span>
+                      <span>Ver todo el catálogo</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                    </a>
                   </div>
                 </motion.div>
               )}
@@ -236,7 +259,7 @@ export function Header({
 
           <a
             href="#estudio-3d"
-            className="whitespace-nowrap shrink-0 font-bold text-[#D1116B] transition-opacity hover:opacity-75 hover:underline underline-offset-4"
+            className="whitespace-nowrap shrink-0 font-bold theme-accent transition-opacity hover:opacity-75 hover:underline underline-offset-4"
           >
             Estudio 3D
           </a>
@@ -252,33 +275,9 @@ export function Header({
           >
             Cómo pedir
           </a>
-          <button
-            type="button"
-            onClick={onOpenAdmin}
-            className="whitespace-nowrap shrink-0 theme-subtle transition-opacity hover:opacity-100 hover:underline underline-offset-4 cursor-pointer"
-          >
-            Admin
-          </button>
         </nav>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Interactive Mobile Phone Preview Button */}
-          {!hideMobilePreviewButton && onOpenMobilePreview && (
-            <button
-              type="button"
-              onClick={() => {
-                setProductsMenuOpen(false);
-                setThemeMenuOpen(false);
-                onOpenMobilePreview();
-              }}
-              aria-label="Ver cómo se ve en teléfono"
-              title="Vista móvil"
-              className="hidden sm:inline-flex h-10 items-center gap-1.5 rounded-full border theme-card px-3 text-xs font-bold theme-text shadow-xs transition-transform duration-150 hover:scale-[1.03] cursor-pointer"
-            >
-              <Smartphone className="h-4 w-4 text-[#00A8C8]" aria-hidden="true" />
-              <span className="hidden lg:inline whitespace-nowrap">Móvil</span>
-            </button>
-          )}
+        <div className="flex items-center gap-2 shrink-0">
 
           {/* Site Color Theme Switcher */}
           <div ref={themeMenuRef} className="relative">
@@ -292,7 +291,7 @@ export function Header({
               aria-haspopup="menu"
               aria-label={`Cambiar color de la página (actual: ${activeThemeOption.label})`}
               title="Cambiar color de la página"
-              className="inline-flex h-10 items-center gap-2 rounded-full border theme-card px-3 text-xs font-bold shadow-xs transition-transform duration-150 hover:scale-[1.03] cursor-pointer"
+              className="inline-flex h-11 min-w-[44px] md:h-10 items-center justify-center gap-2 rounded-full border theme-card px-2.5 sm:px-3 text-xs font-bold shadow-xs transition-transform duration-150 hover:scale-[1.03] cursor-pointer"
             >
               <Palette className="h-4 w-4 theme-accent" aria-hidden="true" />
               <span
@@ -329,7 +328,7 @@ export function Header({
                             onChangeTheme(option.id);
                             setThemeMenuOpen(false);
                           }}
-                          className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-bold transition-colors cursor-pointer hover:opacity-85"
+                          className="flex min-h-[44px] md:min-h-0 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-bold transition-colors cursor-pointer hover:opacity-85"
                           style={{
                             backgroundColor: isActive
                               ? siteTheme === 'oscuro'
@@ -361,138 +360,184 @@ export function Header({
             </AnimatePresence>
           </div>
 
-          <button
+          <motion.button
+            key={`header-cart-${cartPulseNonce}`}
             type="button"
+            data-cart-target="desktop"
             onClick={onOpenCart}
-            data-cart-target
-            className="hidden md:inline-flex h-10 items-center gap-2 rounded-full bg-[#0B0D12] pl-3.5 sm:pl-4 pr-1.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#1E2430] whitespace-nowrap shrink-0 cursor-pointer border border-white/10"
+            initial={cartPulseNonce > 0 ? { scale: 1 } : false}
+            animate={cartPulseNonce > 0 ? { scale: [1, 1.18, 0.94, 1] } : undefined}
+            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+            className="hidden md:inline-flex h-11 md:h-10 items-center gap-2 rounded-full bg-[var(--site-btn-bg)] pl-3 sm:pl-4 pr-1.5 text-sm font-semibold text-[var(--site-btn-text)] transition-colors duration-150 hover:bg-[var(--site-btn-hover)] whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span className="hidden sm:inline">Ver carrito</span>
-            <ShoppingCart className="h-4 w-4 text-white/90" aria-hidden="true" />
-            <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[#FFD13B] px-1.5 text-xs font-extrabold tabular-nums text-[#0B0D12]">
+            <ShoppingCart className="h-4 w-4 opacity-90" aria-hidden="true" />
+            <motion.span
+              key={`header-badge-${cartCount}-${cartPulseNonce}`}
+              initial={cartPulseNonce > 0 ? { scale: 0.7 } : false}
+              animate={{ scale: 1 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 18 }}
+              className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[#FFD13B] px-1.5 text-xs font-extrabold tabular-nums text-[#0B0D12]"
+            >
               {cartCount}
-            </span>
-          </button>
+            </motion.span>
+          </motion.button>
 
           <button
+            ref={mobileMenuBtnRef}
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-expanded={menuOpen}
             aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full theme-text hover:bg-black/5 md:hidden transition-colors"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full theme-text hover:bg-black/5 md:hidden transition-colors cursor-pointer"
           >
             {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
-      {menuOpen && (
-        <nav
-          aria-label="Navegación móvil"
-          className="max-h-[80dvh] overflow-y-auto border-t border-gray-200 bg-white px-6 py-3 md:hidden"
-        >
-          <button
-            type="button"
-            onClick={() => setMobileSublimationOpen((prev) => !prev)}
-            aria-expanded={mobileSublimationOpen}
-            className="flex h-12 w-full items-center justify-between text-sm font-bold text-[#0B0D12] border-b border-gray-100"
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.nav
+            key="mobile-nav-sheet"
+            aria-label="Navegación móvil"
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+            className={`ios-glass safe-pb max-h-[calc(100dvh-58px)] overflow-y-auto overscroll-contain border-t px-4 sm:px-5 py-3 md:hidden shadow-[0_24px_48px_-20px_rgba(11,13,18,0.35)] ${
+              siteTheme === 'oscuro'
+                ? 'border-white/12 bg-[#0F1625]/95 text-white'
+                : 'border-gray-200/80 bg-white/95 text-[#0B0D12]'
+            }`}
           >
-            <span>Productos de sublimación ({sublimationProducts.length})</span>
-            <ChevronDown
-              className={`h-4 w-4 transition-transform ${
-                mobileSublimationOpen ? 'rotate-180' : ''
+            <button
+              type="button"
+              onClick={() => setMobileSublimationOpen((prev) => !prev)}
+              aria-expanded={mobileSublimationOpen}
+              className={`flex min-h-[48px] w-full items-center justify-between text-sm font-bold border-b ${
+                siteTheme === 'oscuro' ? 'border-white/10 text-white' : 'border-gray-100 text-[#0B0D12]'
               }`}
-            />
-          </button>
+            >
+              <span>Productos de sublimación ({sublimationProducts.length})</span>
+              <ChevronDown
+                className={`h-4 w-4 transition-transform duration-200 ${
+                  mobileSublimationOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
 
-          {mobileSublimationOpen && (
-            <div className="py-3 space-y-4 border-b border-gray-100">
-              {SUBLIMATION_GROUPS.map((group) => {
-                const items = sublimationProducts.filter(
-                  (product) => product.sublimationGroup === group
-                );
-                return (
-                  <div key={group}>
-                    <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-[0.06em] text-[#475467]">
-                      {group}
-                    </p>
-                    <div className="space-y-1">
-                      {items.map((item) => (
+            <AnimatePresence initial={false}>
+              {mobileSublimationOpen && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  className="overflow-hidden"
+                >
+                  <div
+                    className={`py-3 space-y-4 border-b ${
+                      siteTheme === 'oscuro' ? 'border-white/10' : 'border-gray-100'
+                    }`}
+                  >
+                    {SUBLIMATION_GROUPS.map((group) => {
+                      const items = sublimationProducts.filter(
+                        (product) => product.sublimationGroup === group
+                      );
+                      return (
+                        <div key={group}>
+                          <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-[0.06em] theme-subtle">
+                            {group}
+                          </p>
+                          <div className="space-y-1">
+                            {items.map((item) => (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => chooseProduct(item.id)}
+                                className={`flex min-h-[44px] w-full items-center justify-between rounded-xl py-2 px-3 text-left text-sm transition-transform active:scale-[0.98] ${
+                                  siteTheme === 'oscuro'
+                                    ? 'text-white active:bg-white/10'
+                                    : 'text-[#0B0D12] active:bg-gray-100'
+                                }`}
+                              >
+                                <span className="font-medium">{item.title}</span>
+                                <span className="text-xs font-bold tabular-nums theme-accent">
+                                  {item.priceLabel}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    <div
+                      className={`pt-2 border-t space-y-1 ${
+                        siteTheme === 'oscuro' ? 'border-white/10' : 'border-gray-100'
+                      }`}
+                    >
+                      {otherServices.map((svc) => (
                         <button
-                          key={item.id}
+                          key={svc.id}
                           type="button"
-                          onClick={() => chooseProduct(item.id)}
-                          className="flex w-full items-center justify-between rounded-lg py-2 px-2 text-left text-sm text-[#0B0D12] hover:bg-gray-50"
+                          onClick={() => chooseProduct(svc.id)}
+                          className={`flex min-h-[44px] w-full items-center justify-between rounded-xl py-2 px-3 text-left text-sm font-medium transition-transform active:scale-[0.98] ${
+                            siteTheme === 'oscuro'
+                              ? 'text-white active:bg-white/10'
+                              : 'text-[#0B0D12] active:bg-gray-100'
+                          }`}
                         >
-                          <span>{item.title}</span>
-                          <span className="text-xs font-bold tabular-nums text-[#D1116B]">
-                            {item.priceLabel}
+                          <span>{svc.title}</span>
+                          <span className="text-xs font-bold tabular-nums theme-accent">
+                            {svc.priceLabel}
                           </span>
                         </button>
                       ))}
                     </div>
                   </div>
-                );
-              })}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-              <div className="pt-2 border-t border-gray-100 space-y-1">
-                {otherServices.map((svc) => (
-                  <button
-                    key={svc.id}
-                    type="button"
-                    onClick={() => chooseProduct(svc.id)}
-                    className="flex w-full items-center justify-between rounded-lg py-2 px-2 text-left text-sm font-medium text-[#0B0D12] hover:bg-gray-50"
-                  >
-                    <span>{svc.title}</span>
-                    <span className="text-xs font-bold tabular-nums text-[#D1116B]">
-                      {svc.priceLabel}
-                    </span>
-                  </button>
-                ))}
-              </div>
+            <div className="divide-y divide-gray-100/20">
+              <a
+                href="#estudio-3d"
+                onClick={() => setMenuOpen(false)}
+                className="flex min-h-[48px] items-center justify-between text-sm font-bold theme-accent active:opacity-70"
+              >
+                <span>Estudio 3D (Tazas, termos y covers)</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </a>
+              <a
+                href="#personaliza"
+                onClick={() => setMenuOpen(false)}
+                className="flex min-h-[48px] items-center justify-between text-sm font-medium theme-text active:opacity-70"
+              >
+                <span>Personaliza</span>
+                <ArrowRight className="h-4 w-4 theme-subtle" aria-hidden="true" />
+              </a>
+              <a
+                href="#como-pedir"
+                onClick={() => setMenuOpen(false)}
+                className="flex min-h-[48px] items-center justify-between text-sm font-medium theme-text active:opacity-70"
+              >
+                <span>Cómo pedir</span>
+                <ArrowRight className="h-4 w-4 theme-subtle" aria-hidden="true" />
+              </a>
+              <a
+                href="#contacto"
+                onClick={() => setMenuOpen(false)}
+                className="flex min-h-[48px] items-center justify-between text-sm font-medium theme-text active:opacity-70"
+              >
+                <span>Contacto</span>
+                <ArrowRight className="h-4 w-4 theme-subtle" aria-hidden="true" />
+              </a>
             </div>
-          )}
-
-          <a
-            href="#estudio-3d"
-            onClick={() => setMenuOpen(false)}
-            className="flex h-12 items-center text-sm font-bold text-[#D1116B] border-b border-gray-100"
-          >
-            Estudio 3D (Tazas y termos)
-          </a>
-          <a
-            href="#personaliza"
-            onClick={() => setMenuOpen(false)}
-            className="flex h-12 items-center text-sm font-medium text-[#0B0D12] border-b border-gray-100"
-          >
-            Personaliza
-          </a>
-          <a
-            href="#como-pedir"
-            onClick={() => setMenuOpen(false)}
-            className="flex h-12 items-center text-sm font-medium text-[#0B0D12] border-b border-gray-100"
-          >
-            Cómo pedir
-          </a>
-          <a
-            href="#contacto"
-            onClick={() => setMenuOpen(false)}
-            className="flex h-12 items-center text-sm font-medium text-[#0B0D12] border-b border-gray-100"
-          >
-            Contacto
-          </a>
-          <button
-            type="button"
-            onClick={() => {
-              setMenuOpen(false);
-              onOpenAdmin();
-            }}
-            className="flex h-12 w-full items-center text-sm font-bold text-[#D1116B]"
-          >
-            Panel de administrador
-          </button>
-        </nav>
-      )}
+          </motion.nav>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

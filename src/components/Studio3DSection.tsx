@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { motion } from 'motion/react';
 import {
   Download,
   ImagePlus,
@@ -18,6 +19,12 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { Studio3DViewer, type Studio3DHandle } from '../studio3d/Studio3DViewer';
+import {
+  CASE_CANVAS_HEIGHT,
+  CASE_CANVAS_WIDTH,
+  WRAP_CANVAS_HEIGHT,
+  WRAP_CANVAS_WIDTH,
+} from '../studio3d/textures';
 import {
   type CameraPreset,
   DEFAULT_PHOTO_TRANSFORM,
@@ -33,7 +40,7 @@ import type { CartItem } from '../types';
 
 interface Studio3DSectionProps {
   isDarkPage?: boolean;
-  onOrder3DDesign: (item: CartItem) => void;
+  onOrder3DDesign: (item: CartItem, sourceRect?: DOMRect | null) => void;
   onNotify?: (message: string) => void;
 }
 
@@ -109,6 +116,7 @@ export function Studio3DSection({
   onNotify,
 }: Studio3DSectionProps) {
   const viewerRef = useRef<Studio3DHandle | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [vesselId, setVesselId] = useState<VesselId>('taza');
@@ -133,6 +141,7 @@ export function Studio3DSection({
   const touchOff = touchMove ? '' : 'pointer-coarse:pointer-events-none';
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
   const [isOrdering, setIsOrdering] = useState<boolean>(false);
+  const [mobileStep, setMobileStep] = useState<1 | 2 | 3>(1);
 
   const handleZoomSliderChange = (nextPct: number) => {
     const clamped = Math.max(0, Math.min(100, Math.round(nextPct)));
@@ -143,7 +152,9 @@ export function Studio3DSection({
   const currentVessel =
     VESSEL_OPTIONS.find((item) => item.id === vesselId) ?? VESSEL_OPTIONS[0];
   const isPhoneCase = vesselId === 'funda_iphone';
-  const artResolutionLabel = isPhoneCase ? '2048×3240' : '4096×2048';
+  const artResolutionLabel = isPhoneCase
+    ? `${CASE_CANVAS_WIDTH}×${CASE_CANVAS_HEIGHT}`
+    : `${WRAP_CANVAS_WIDTH}×${WRAP_CANVAS_HEIGHT}`;
 
   const handleSelectVessel = (nextId: VesselId) => {
     const meta = VESSEL_OPTIONS.find((item) => item.id === nextId);
@@ -337,7 +348,7 @@ export function Studio3DSection({
         designSpecs,
         notes: noteParts.join(' · '),
       };
-      onOrder3DDesign(item);
+      onOrder3DDesign(item, stageRef.current?.getBoundingClientRect() ?? null);
     } finally {
       setIsOrdering(false);
     }
@@ -345,11 +356,11 @@ export function Studio3DSection({
 
   const softSurface = isDarkPage
     ? 'bg-white/8 hover:bg-white/14 text-white border-white/12'
-    : 'bg-[#F2F4F7] hover:bg-[#E4E7EC] text-[#0B0D12] border-gray-200/80';
+    : 'bg-[var(--site-canvas)] hover:bg-[color-mix(in_srgb,var(--site-text)_7%,var(--site-card))] text-[var(--site-text)] border-[var(--site-border)]';
 
   const inputClass = isDarkPage
     ? 'border-white/15 bg-white/8 text-white placeholder:text-gray-400'
-    : 'border-gray-200 bg-[#F8FAFC] text-[#0B0D12] placeholder:text-gray-400';
+    : 'border-[var(--site-border)] bg-[var(--site-canvas)] text-[var(--site-text)] placeholder:text-[var(--site-subtle)]/70';
 
   return (
     <section
@@ -395,8 +406,11 @@ export function Studio3DSection({
           {/* LEFT: Transparent 3D product floating directly on page surface */}
           <div className="min-w-0 lg:col-span-7 lg:sticky lg:top-24">
             <div
-              className={`relative h-[380px] sm:h-[500px] 2xl:h-[min(720px,74vh)] w-full rounded-[28px] transition-colors ${
-                isDragOver ? 'border-2 border-dashed border-[#D1116B] bg-[#D1116B]/8' : ''
+              ref={stageRef}
+              className={`relative h-[340px] sm:h-[500px] w-full rounded-[28px] transition-colors ${
+                isDragOver
+                  ? 'border-2 border-dashed border-[var(--site-accent)] bg-[color-mix(in_srgb,var(--site-accent)_8%,transparent)]'
+                  : ''
               }`}
             >
               <div className={`h-full w-full ${touchOff}`}>
@@ -429,10 +443,10 @@ export function Studio3DSection({
               {/* Vertical zoom slider rail (+ closer / − farther) */}
               <div
                 aria-label="Control vertical de acercamiento"
-                className={`${touchMove ? '' : 'pointer-coarse:hidden'} absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-10 flex flex-col items-center gap-2 rounded-full border py-2 px-1.5 shadow-sm ${
+                className={`absolute right-1.5 sm:right-2.5 top-1/2 -translate-y-1/2 z-10 flex flex-col items-center gap-1 rounded-full border py-1.5 px-0.5 sm:px-1 shadow-sm ${
                   isDarkPage
                     ? 'border-white/15 bg-[#121723]/88 text-white'
-                    : 'border-gray-200/90 bg-white/92 text-[#0B0D12]'
+                    : 'border-[var(--site-border)] bg-white/92 text-[var(--site-text)]'
                 }`}
               >
                 <button
@@ -440,9 +454,9 @@ export function Studio3DSection({
                   onClick={() => handleZoomSliderChange(zoomLevel + 12)}
                   aria-label="Acercar"
                   title="Acercar"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-[#D1116B]/15 cursor-pointer"
+                  className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full transition-colors hover:bg-[color-mix(in_srgb,var(--site-accent)_14%,transparent)] cursor-pointer"
                 >
-                  <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ZoomIn className="h-4 w-4" aria-hidden="true" />
                 </button>
 
                 <input
@@ -454,7 +468,7 @@ export function Studio3DSection({
                   onChange={(e) => handleZoomSliderChange(Number(e.target.value))}
                   aria-label="Nivel de zoom"
                   title={`Zoom ${zoomLevel}%`}
-                  className="h-28 sm:h-36 w-4 cursor-pointer accent-[#D1116B]"
+                  className="h-24 sm:h-32 w-5 cursor-pointer accent-[var(--site-accent)]"
                   style={{
                     writingMode: 'vertical-lr',
                     direction: 'rtl',
@@ -466,18 +480,18 @@ export function Studio3DSection({
                   onClick={() => handleZoomSliderChange(zoomLevel - 12)}
                   aria-label="Alejar"
                   title="Alejar"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-[#D1116B]/15 cursor-pointer"
+                  className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full transition-colors hover:bg-[color-mix(in_srgb,var(--site-accent)_14%,transparent)] cursor-pointer"
                 >
-                  <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ZoomOut className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
 
               {isDragOver && (
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center rounded-[28px] text-center">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#D1116B] text-white shadow-lg">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl theme-accent-bg text-white shadow-lg">
                     <ImagePlus className="h-7 w-7" aria-hidden="true" />
                   </div>
-                  <p className="mt-3 font-display text-lg font-extrabold text-[#D1116B]">
+                  <p className="mt-3 font-display text-lg font-extrabold theme-accent">
                     Suelta tu foto aquí
                   </p>
                 </div>
@@ -490,7 +504,9 @@ export function Studio3DSection({
                 role="group"
                 aria-label="Ángulos de vista"
                 className={`inline-flex items-center rounded-full border p-1 ${
-                  isDarkPage ? 'border-white/12 bg-white/5' : 'border-gray-200/80 bg-[#F2F4F7]'
+                  isDarkPage
+                    ? 'border-white/12 bg-white/5'
+                    : 'border-[var(--site-border)] bg-[var(--site-canvas)]'
                 }`}
               >
                 {CAMERA_PRESETS.map((preset) => (
@@ -504,7 +520,7 @@ export function Studio3DSection({
                         nonce: prev.nonce + 1,
                       }));
                     }}
-                    className={`h-8 rounded-full px-3 text-xs font-bold transition-colors cursor-pointer ${
+                    className={`h-11 sm:h-10 rounded-full px-3 text-xs font-bold transition-colors cursor-pointer ${
                       cameraPreset.preset === preset.id
                         ? 'theme-accent-bg text-white shadow-xs'
                         : 'theme-muted hover:opacity-80'
@@ -518,7 +534,7 @@ export function Studio3DSection({
               <button
                 type="button"
                 onClick={() => setAutoRotate((prev) => !prev)}
-                className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer ${
+                className={`inline-flex h-11 sm:h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer ${
                   autoRotate ? 'theme-accent-bg text-white border-transparent' : softSurface
                 }`}
               >
@@ -530,7 +546,7 @@ export function Studio3DSection({
                 type="button"
                 onClick={handleDownloadSnapshot}
                 title="Descargar vista previa 3D en PNG transparente"
-                className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer ${softSurface}`}
+                className={`inline-flex h-11 sm:h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer ${softSurface}`}
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Vista 3D PNG</span>
@@ -540,9 +556,9 @@ export function Studio3DSection({
                 type="button"
                 onClick={handleDownloadPrintArtwork}
                 title={`Descargar arte plano ${artResolutionLabel} px listo para sublimación`}
-                className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer ${softSurface}`}
+                className={`inline-flex h-11 sm:h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer ${softSurface}`}
               >
-                <Download className="h-3.5 w-3.5 text-[#D1116B]" aria-hidden="true" />
+                <Download className="h-3.5 w-3.5 theme-accent" aria-hidden="true" />
                 <span>Arte PNG</span>
               </button>
             </div>
@@ -554,9 +570,60 @@ export function Studio3DSection({
           </div>
 
           {/* RIGHT: Guided, ultra-intuitive 1-2-3 Customizer Card */}
-          <div className="min-w-0 lg:col-span-5 rounded-3xl border theme-card p-5 sm:p-6 shadow-[0_12px_36px_-22px_rgba(11,13,18,0.18)] space-y-6">
+          <div className="lg:col-span-5 rounded-3xl border theme-card p-5 sm:p-6 shadow-[0_12px_36px_-22px_rgba(11,13,18,0.18)] space-y-5 lg:space-y-6">
+            {/* Mobile iOS Segmented Step Bar so the 3D product stays in view */}
+            <div
+              role="tablist"
+              aria-label="Pasos del personalizador 3D"
+              className={`lg:hidden grid grid-cols-3 rounded-2xl p-1 border ${
+                isDarkPage
+                  ? 'border-white/10 bg-white/6'
+                  : 'border-[var(--site-border)] bg-[var(--site-canvas)]'
+              }`}
+            >
+              {(
+                [
+                  { id: 1 as const, label: '1. Producto' },
+                  { id: 2 as const, label: '2. Foto', hasDot: Boolean(photoImage) },
+                  { id: 3 as const, label: '3. Color' },
+                ]
+              ).map((tab) => {
+                const active = mobileStep === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setMobileStep(tab.id)}
+                    className={`relative flex h-11 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
+                      active ? 'text-white' : 'theme-muted'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="studio-mobile-step"
+                        transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                        className="absolute inset-0 rounded-xl theme-accent-bg shadow-xs"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10 whitespace-nowrap">{tab.label}</span>
+                    {'hasDot' in tab && tab.hasDot && (
+                      <span
+                        aria-hidden="true"
+                        className={`relative z-10 h-1.5 w-1.5 rounded-full ${
+                          active ? 'bg-[#FFD13B]' : 'bg-[#16A34A]'
+                        }`}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Step 1: Choose vessel */}
-            <div>
+            <div className={mobileStep === 1 ? 'block' : 'hidden lg:block'}>
               <p className="mb-2.5 flex items-center gap-2 text-xs font-extrabold theme-text">
                 <span className="inline-flex h-5 w-5 items-center justify-center rounded-full theme-accent-bg text-[11px] font-extrabold text-white">
                   1
@@ -578,10 +645,10 @@ export function Studio3DSection({
                         isLastOdd ? 'col-span-2' : ''
                       } ${
                         selected
-                          ? 'border-[#D1116B] bg-[#D1116B]/10 ring-1 ring-[#D1116B]/30'
+                          ? 'border-[var(--site-accent)] bg-[color-mix(in_srgb,var(--site-accent)_10%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--site-accent)_32%,transparent)]'
                           : isDarkPage
                             ? 'border-white/10 bg-white/5 hover:bg-white/10'
-                            : 'border-gray-200 bg-[#F8FAFC] hover:bg-[#F1F5F9]'
+                            : 'border-[var(--site-border)] bg-[var(--site-canvas)] hover:bg-[color-mix(in_srgb,var(--site-text)_5%,var(--site-card))]'
                       }`}
                     >
                       <span className="text-xs font-extrabold leading-tight theme-text">
@@ -591,7 +658,7 @@ export function Studio3DSection({
                         <span className="text-[10px] font-medium theme-subtle">
                           {item.capacity.split(' · ')[0]}
                         </span>
-                        <span className="text-xs font-extrabold tabular-nums text-[#D1116B]">
+                        <span className="text-xs font-extrabold tabular-nums theme-accent">
                           {item.priceLabel}
                         </span>
                       </div>
@@ -602,7 +669,11 @@ export function Studio3DSection({
             </div>
 
             {/* Step 2: Upload & adjust photo */}
-            <div className={`border-t pt-5 ${isDarkPage ? 'border-white/10' : 'border-gray-200/80'}`}>
+            <div
+              className={`lg:border-t lg:pt-5 ${isDarkPage ? 'lg:border-white/10' : 'lg:border-[var(--site-border)]'} ${
+                mobileStep === 2 ? 'block' : 'hidden lg:block'
+              }`}
+            >
               <p className="mb-2.5 flex items-center gap-2 text-xs font-extrabold theme-text">
                 <span className="inline-flex h-5 w-5 items-center justify-center rounded-full theme-accent-bg text-[11px] font-extrabold text-white">
                   2
@@ -616,8 +687,8 @@ export function Studio3DSection({
                   onClick={() => fileInputRef.current?.click()}
                   className={`flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed py-5 px-4 text-center transition-colors cursor-pointer ${
                     isDarkPage
-                      ? 'border-white/25 bg-white/5 hover:border-[#D1116B] hover:bg-[#D1116B]/10'
-                      : 'border-gray-300 bg-[#F8FAFC] hover:border-[#D1116B] hover:bg-[#D1116B]/5'
+                      ? 'border-white/25 bg-white/5 hover:border-[var(--site-accent)] hover:bg-[color-mix(in_srgb,var(--site-accent)_10%,transparent)]'
+                      : 'border-[var(--site-border)] bg-[var(--site-canvas)] hover:border-[var(--site-accent)] hover:bg-[color-mix(in_srgb,var(--site-accent)_6%,transparent)]'
                   }`}
                 >
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-full theme-accent-bg text-white shadow-xs">
@@ -634,7 +705,9 @@ export function Studio3DSection({
                 <div className="space-y-3.5">
                   <div
                     className={`flex items-center gap-3 rounded-2xl border p-2.5 ${
-                      isDarkPage ? 'border-white/12 bg-white/5' : 'border-gray-200 bg-[#F8FAFC]'
+                      isDarkPage
+                        ? 'border-white/12 bg-white/5'
+                        : 'border-[var(--site-border)] bg-[var(--site-canvas)]'
                     }`}
                   >
                     {photoThumb && (
@@ -648,19 +721,19 @@ export function Studio3DSection({
                       <p className="truncate text-xs font-bold theme-text">
                         {photoFileName ?? 'Foto cargada'}
                       </p>
-                      <div className="mt-1 flex items-center gap-2">
+                      <div className="flex items-center gap-1 -ml-1.5">
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="text-[11px] font-bold text-[#D1116B] hover:underline cursor-pointer"
+                          className="inline-flex min-h-[44px] sm:min-h-[40px] items-center px-1.5 text-[11px] font-bold theme-accent hover:underline cursor-pointer"
                         >
                           Cambiar foto
                         </button>
-                        <span className="text-gray-300">·</span>
+                        <span className="theme-subtle opacity-60" aria-hidden="true">·</span>
                         <button
                           type="button"
                           onClick={handleClearPhoto}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-red-500 hover:underline cursor-pointer"
+                          className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1 px-1.5 text-[11px] font-bold text-red-500 hover:underline cursor-pointer"
                         >
                           <Trash2 className="h-3 w-3" aria-hidden="true" />
                           <span>Quitar</span>
@@ -670,10 +743,12 @@ export function Studio3DSection({
                   </div>
 
                   {/* Fit mode + Center */}
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div
                       className={`inline-flex rounded-xl border p-0.5 ${
-                        isDarkPage ? 'border-white/12 bg-white/5' : 'border-gray-200 bg-[#F2F4F7]'
+                        isDarkPage
+                          ? 'border-white/12 bg-white/5'
+                          : 'border-[var(--site-border)] bg-[var(--site-canvas)]'
                       }`}
                     >
                       {(
@@ -688,11 +763,9 @@ export function Studio3DSection({
                           onClick={() =>
                             setPhotoTransform((prev) => ({ ...prev, fit: fit.id }))
                           }
-                          className={`h-7 rounded-lg px-2.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                          className={`h-11 sm:h-10 rounded-lg px-2.5 text-[11px] font-bold transition-colors cursor-pointer ${
                             photoTransform.fit === fit.id
-                              ? isDarkPage
-                                ? 'bg-white text-[#0B0D12]'
-                                : 'bg-white text-[#0B0D12] shadow-xs'
+                              ? 'bg-white text-[#0B0D12] shadow-xs'
                               : 'theme-muted'
                           }`}
                         >
@@ -704,7 +777,7 @@ export function Studio3DSection({
                     <button
                       type="button"
                       onClick={() => setPhotoTransform(DEFAULT_PHOTO_TRANSFORM)}
-                      className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-bold cursor-pointer ${softSurface}`}
+                      className={`inline-flex h-11 sm:h-10 items-center gap-1 rounded-xl border px-3 text-[11px] font-bold cursor-pointer ${softSurface}`}
                     >
                       <RotateCcw className="h-3 w-3" aria-hidden="true" />
                       <span>Centrar</span>
@@ -727,7 +800,7 @@ export function Studio3DSection({
                         onChange={(e) =>
                           setPhotoTransform((prev) => ({ ...prev, zoom: Number(e.target.value) }))
                         }
-                        className="h-1.5 w-full accent-[#D1116B] cursor-pointer"
+                        className="h-1.5 w-full accent-[var(--site-accent)] cursor-pointer"
                       />
                     </label>
 
@@ -748,7 +821,7 @@ export function Studio3DSection({
                             rotation: Number(e.target.value),
                           }))
                         }
-                        className="h-1.5 w-full accent-[#D1116B] cursor-pointer"
+                        className="h-1.5 w-full accent-[var(--site-accent)] cursor-pointer"
                       />
                     </label>
 
@@ -771,7 +844,7 @@ export function Studio3DSection({
                             offsetX: Number(e.target.value),
                           }))
                         }
-                        className="h-1.5 w-full accent-[#D1116B] cursor-pointer"
+                        className="h-1.5 w-full accent-[var(--site-accent)] cursor-pointer"
                       />
                     </label>
 
@@ -794,7 +867,7 @@ export function Studio3DSection({
                             offsetY: Number(e.target.value),
                           }))
                         }
-                        className="h-1.5 w-full accent-[#D1116B] cursor-pointer"
+                        className="h-1.5 w-full accent-[var(--site-accent)] cursor-pointer"
                       />
                     </label>
                   </div>
@@ -804,9 +877,9 @@ export function Studio3DSection({
 
             {/* Step 3: Optional text, colors & finish */}
             <div
-              className={`border-t pt-5 space-y-4 ${
-                isDarkPage ? 'border-white/10' : 'border-gray-200/80'
-              }`}
+              className={`lg:border-t lg:pt-5 space-y-4 ${
+                isDarkPage ? 'lg:border-white/10' : 'lg:border-[var(--site-border)]'
+              } ${mobileStep === 3 ? 'block' : 'hidden lg:block'}`}
             >
               <p className="flex items-center gap-2 text-xs font-extrabold theme-text">
                 <span className="inline-flex h-5 w-5 items-center justify-center rounded-full theme-accent-bg text-[11px] font-extrabold text-white">
@@ -824,32 +897,44 @@ export function Studio3DSection({
                   value={textOverlay.text}
                   onChange={(e) => setTextOverlay((prev) => ({ ...prev, text: e.target.value }))}
                   placeholder="Añade un nombre o frase (ej. Feliz Día)"
-                  className={`h-10 w-full rounded-xl border px-3.5 text-xs font-semibold outline-none focus:border-[#D1116B] ${inputClass}`}
+                  className={`h-11 sm:h-10 w-full rounded-xl border px-3.5 text-base sm:text-xs font-semibold outline-none focus:border-[var(--site-accent)] ${inputClass}`}
                 />
 
                 {textOverlay.text.trim().length > 0 && (
-                  <div className="space-y-2 rounded-xl border border-dashed border-gray-300/70 p-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        {TEXT_COLOR_SWATCHES.map((hex) => (
-                          <button
-                            key={hex}
-                            type="button"
-                            aria-label={`Color de texto ${hex}`}
-                            onClick={() => setTextOverlay((prev) => ({ ...prev, color: hex }))}
-                            className={`h-5 w-5 rounded-full border cursor-pointer ${
-                              textOverlay.color.toLowerCase() === hex.toLowerCase()
-                                ? 'scale-115 ring-2 ring-[#D1116B] ring-offset-1'
-                                : 'border-black/20'
-                            }`}
-                            style={{ backgroundColor: hex }}
-                          />
-                        ))}
+                  <div
+                    className={`space-y-2 rounded-xl border border-dashed p-2.5 ${
+                      isDarkPage ? 'border-white/15' : 'border-[var(--site-border)]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center -ml-2">
+                        {TEXT_COLOR_SWATCHES.map((hex) => {
+                          const active =
+                            textOverlay.color.toLowerCase() === hex.toLowerCase();
+                          return (
+                            <button
+                              key={hex}
+                              type="button"
+                              aria-label={`Color de texto ${hex}`}
+                              onClick={() => setTextOverlay((prev) => ({ ...prev, color: hex }))}
+                              className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full cursor-pointer"
+                            >
+                              <span
+                                className={`block h-5 w-5 rounded-full border transition-transform ${
+                                  active
+                                    ? 'scale-115 ring-2 ring-[var(--site-accent)] ring-offset-2 ring-offset-[var(--site-card)]'
+                                    : 'border-black/20 hover:scale-105'
+                                }`}
+                                style={{ backgroundColor: hex }}
+                              />
+                            </button>
+                          );
+                        })}
                       </div>
                       <button
                         type="button"
                         onClick={() => setTextOverlay((prev) => ({ ...prev, text: '' }))}
-                        className="text-[10px] font-bold text-red-500 hover:underline cursor-pointer"
+                        className="inline-flex min-h-[44px] sm:min-h-[40px] items-center px-2 text-[11px] font-bold text-red-500 hover:underline cursor-pointer"
                       >
                         Borrar
                       </button>
@@ -866,7 +951,7 @@ export function Studio3DSection({
                           onChange={(e) =>
                             setTextOverlay((prev) => ({ ...prev, size: Number(e.target.value) }))
                           }
-                          className="h-1.5 w-full accent-[#D1116B] cursor-pointer"
+                          className="h-1.5 w-full accent-[var(--site-accent)] cursor-pointer"
                         />
                       </label>
                       <label className="flex flex-col gap-0.5">
@@ -883,7 +968,7 @@ export function Studio3DSection({
                               offsetY: Number(e.target.value),
                             }))
                           }
-                          className="h-1.5 w-full accent-[#D1116B] cursor-pointer"
+                          className="h-1.5 w-full accent-[var(--site-accent)] cursor-pointer"
                         />
                       </label>
                     </div>
@@ -892,48 +977,64 @@ export function Studio3DSection({
               </div>
 
               {/* Colors */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2">
                 <div>
-                  <p className="mb-1.5 text-[11px] font-semibold theme-muted">Color base</p>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {VESSEL_COLOR_SWATCHES.map((swatch) => (
-                      <button
-                        key={`base-${swatch.id}`}
-                        type="button"
-                        title={swatch.label}
-                        aria-label={`Color base ${swatch.label}`}
-                        onClick={() => setBaseColor(swatch.hex)}
-                        className={`h-6 w-6 rounded-full border transition-transform cursor-pointer ${
-                          baseColor.toLowerCase() === swatch.hex.toLowerCase()
-                            ? 'scale-110 ring-2 ring-[#D1116B] ring-offset-1'
-                            : 'border-black/20 hover:scale-105'
-                        }`}
-                        style={{ backgroundColor: swatch.hex }}
-                      />
-                    ))}
+                  <p className="mb-0.5 text-[11px] font-semibold theme-muted">Color base</p>
+                  <div className="flex flex-wrap items-center -ml-2">
+                    {VESSEL_COLOR_SWATCHES.map((swatch) => {
+                      const active =
+                        baseColor.toLowerCase() === swatch.hex.toLowerCase();
+                      return (
+                        <button
+                          key={`base-${swatch.id}`}
+                          type="button"
+                          title={swatch.label}
+                          aria-label={`Color base ${swatch.label}`}
+                          onClick={() => setBaseColor(swatch.hex)}
+                          className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full cursor-pointer"
+                        >
+                          <span
+                            className={`block h-6 w-6 rounded-full border transition-transform ${
+                              active
+                                ? 'scale-110 ring-2 ring-[var(--site-accent)] ring-offset-2 ring-offset-[var(--site-card)]'
+                                : 'border-black/20 hover:scale-105'
+                            }`}
+                            style={{ backgroundColor: swatch.hex }}
+                          />
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 <div>
-                  <p className="mb-1.5 text-[11px] font-semibold theme-muted">
+                  <p className="mb-0.5 text-[11px] font-semibold theme-muted">
                     {isPhoneCase ? 'Borde TPU' : 'Asa / Interior / Tapa'}
                   </p>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {VESSEL_COLOR_SWATCHES.map((swatch) => (
-                      <button
-                        key={`accent-${swatch.id}`}
-                        type="button"
-                        title={swatch.label}
-                        aria-label={`Detalle ${swatch.label}`}
-                        onClick={() => setAccentColor(swatch.hex)}
-                        className={`h-6 w-6 rounded-full border transition-transform cursor-pointer ${
-                          accentColor.toLowerCase() === swatch.hex.toLowerCase()
-                            ? 'scale-110 ring-2 ring-[#00A8C8] ring-offset-1'
-                            : 'border-black/20 hover:scale-105'
-                        }`}
-                        style={{ backgroundColor: swatch.hex }}
-                      />
-                    ))}
+                  <div className="flex flex-wrap items-center -ml-2">
+                    {VESSEL_COLOR_SWATCHES.map((swatch) => {
+                      const active =
+                        accentColor.toLowerCase() === swatch.hex.toLowerCase();
+                      return (
+                        <button
+                          key={`accent-${swatch.id}`}
+                          type="button"
+                          title={swatch.label}
+                          aria-label={`Detalle ${swatch.label}`}
+                          onClick={() => setAccentColor(swatch.hex)}
+                          className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full cursor-pointer"
+                        >
+                          <span
+                            className={`block h-6 w-6 rounded-full border transition-transform ${
+                              active
+                                ? 'scale-110 ring-2 ring-[var(--site-accent-2)] ring-offset-2 ring-offset-[var(--site-card)]'
+                                : 'border-black/20 hover:scale-105'
+                            }`}
+                            style={{ backgroundColor: swatch.hex }}
+                          />
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -947,7 +1048,7 @@ export function Studio3DSection({
                       key={opt.id}
                       type="button"
                       onClick={() => setFinish(opt.id)}
-                      className={`h-9 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                      className={`h-11 sm:h-10 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
                         finish === opt.id ? 'theme-accent-bg text-white border-transparent' : softSurface
                       }`}
                     >
@@ -959,11 +1060,13 @@ export function Studio3DSection({
             </div>
 
             {/* Primary Order CTA */}
-            <button
+            <motion.button
               type="button"
               disabled={isOrdering}
+              whileTap={{ scale: 0.96 }}
+              transition={{ type: 'spring', stiffness: 460, damping: 26 }}
               onClick={handleOrderDesign}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full theme-accent-bg px-6 text-sm font-extrabold text-white shadow-md transition-transform hover:scale-[1.01] active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full theme-accent-bg px-6 text-sm font-extrabold text-white shadow-md transition-opacity disabled:opacity-60 cursor-pointer"
             >
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               <span>
@@ -971,7 +1074,7 @@ export function Studio3DSection({
                   ? 'Preparando diseño...'
                   : `Pedir este diseño · ${currentVessel.priceLabel}`}
               </span>
-            </button>
+            </motion.button>
           </div>
         </div>
       </div>

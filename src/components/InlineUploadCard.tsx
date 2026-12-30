@@ -68,14 +68,13 @@ export function InlineUploadCard({ onContinueWithDesign }: InlineUploadCardProps
   };
 
   return (
-    <div className="relative flex flex-col justify-between gap-6 rounded-3xl bg-[#FFD13B] p-7 sm:p-9 lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 overflow-hidden">
+    <div className="relative flex flex-col justify-between gap-6 rounded-3xl bg-[#FFD13B] p-5 sm:p-9 lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 overflow-hidden">
       <div className="relative z-10 lg:col-span-6">
-        <p className="flex items-center gap-2 text-[11px] font-extrabold tracking-[0.08em] uppercase text-[#0B0D12]">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#D1116B]" aria-hidden="true" />
-          <span>Hazlo a tu manera</span>
+        <p className="text-[11px] font-extrabold tracking-[0.1em] uppercase text-[#0B0D12]/80">
+          Hazlo a tu manera
         </p>
 
-        <h2 className="mt-3 font-display text-3xl sm:text-[38px] font-extrabold tracking-[-0.03em] leading-[1.03] text-[#0B0D12]">
+        <h2 className="mt-2.5 font-display text-3xl sm:text-[38px] font-extrabold tracking-[-0.03em] leading-[1.03] text-[#0B0D12] text-balance">
           Tu diseño.
           <br />
           Nuestras manos.
@@ -142,8 +141,8 @@ export function InlineUploadCard({ onContinueWithDesign }: InlineUploadCardProps
                     <FileText className="h-5 w-5" aria-hidden="true" />
                   </div>
                 )}
-                <div className="min-w-0 text-left">
-                  <p className="truncate text-sm font-bold text-[#0B0D12] max-w-[180px]">
+                <div className="min-w-0 flex-1 text-left">
+                  <p className="truncate text-sm font-bold text-[#0B0D12]">
                     {selected.fileName}
                   </p>
                   <p className="text-xs text-[#0B0D12]/70">{selected.fileSizeLabel}</p>
@@ -153,7 +152,7 @@ export function InlineUploadCard({ onContinueWithDesign }: InlineUploadCardProps
               <button
                 type="button"
                 onClick={() => onContinueWithDesign(selected)}
-                className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0B0D12] px-5 text-sm font-semibold text-white hover:bg-[#1E2430] transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-[#0B0D12] px-5 text-sm font-semibold text-white hover:bg-[#1E2430] active:scale-[0.97] transition-all whitespace-nowrap cursor-pointer"
               >
                 <span>Cotizar este diseño</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -165,7 +164,7 @@ export function InlineUploadCard({ onContinueWithDesign }: InlineUploadCardProps
                   setSelected(null);
                   if (inputRef.current) inputRef.current.value = '';
                 }}
-                className="mt-2 text-xs font-medium text-[#0B0D12]/75 underline underline-offset-2 hover:text-[#0B0D12] cursor-pointer"
+                className="mt-2 inline-flex min-h-[44px] items-center px-3 text-xs font-medium text-[#0B0D12]/75 underline underline-offset-2 hover:text-[#0B0D12] cursor-pointer"
               >
                 Cambiar archivo
               </button>
@@ -174,12 +173,12 @@ export function InlineUploadCard({ onContinueWithDesign }: InlineUploadCardProps
             <>
               <UploadCloud className="h-9 w-9 text-[#0B0D12] mb-2 stroke-[1.75]" aria-hidden="true" />
               <p className="font-display text-base font-bold text-[#0B0D12]">Sube tu diseño aquí</p>
-              <p className="text-xs text-[#0B0D12]/75 mt-0.5">PNG, JPG o PDF</p>
+              <p className="text-xs text-[#0B0D12]/75 mt-0.5">PNG, JPG, WEBP, SVG o PDF</p>
 
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                className="mt-4 inline-flex h-10 items-center justify-center rounded-full bg-[#0B0D12] px-6 text-sm font-semibold text-white hover:bg-[#1E2430] transition-colors whitespace-nowrap cursor-pointer"
+                className="mt-4 inline-flex h-11 items-center justify-center rounded-full bg-[#0B0D12] px-6 text-sm font-semibold text-white hover:bg-[#1E2430] active:scale-[0.97] transition-all whitespace-nowrap cursor-pointer"
               >
                 Seleccionar archivo
               </button>

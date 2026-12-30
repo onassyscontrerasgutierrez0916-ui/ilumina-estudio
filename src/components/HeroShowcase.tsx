@@ -80,8 +80,8 @@ export function HeroShowcase({
   };
 
   const shirt = products.find((p) => p.id === 'camisetas') ?? products[0] ?? PRODUCTS[0];
-  const cap = products.find((p) => p.id === 'gorras') ?? products[1] ?? PRODUCTS[1];
-  const dtf = products.find((p) => p.id === 'dtf') ?? products[2] ?? PRODUCTS[2];
+  const cap = products.find((p) => p.id === 'gorras') ?? products[1] ?? products[0] ?? PRODUCTS[1];
+  const dtf = products.find((p) => p.id === 'dtf') ?? products[2] ?? products[0] ?? PRODUCTS[2];
 
   const mainSrc = heroImages?.main || shirt.image;
   const leftSrc = heroImages?.left || cap.image;
@@ -91,28 +91,31 @@ export function HeroShowcase({
     <div
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative mx-auto w-full max-w-[540px] 2xl:max-w-[780px] min-[2200px]:max-w-[920px] aspect-[540/430] select-none"
+      className="relative mx-auto w-full max-w-[540px] aspect-[540/430] select-none"
     >
-      {/* Background CMY vibrant ink circles with gentle breathing drift */}
+      {/* Background CMY vibrant ink circles — staged entrance, pointer/scroll reactive (no idle loop) */}
       <motion.div
         aria-hidden="true"
         style={prefersReducedMotion ? undefined : { x: cyanX, y: cyanY }}
-        animate={prefersReducedMotion ? undefined : { scale: [1, 1.045, 1] }}
-        transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut' }}
+        initial={prefersReducedMotion ? undefined : { scale: 0.9, opacity: 0 }}
+        animate={prefersReducedMotion ? undefined : { scale: 1, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 130, damping: 20, delay: 0.04 }}
         className="pointer-events-none absolute left-[10%] top-[4%] h-[62%] w-[52%] rounded-full bg-[#00A8C8]"
       />
       <motion.div
         aria-hidden="true"
         style={prefersReducedMotion ? undefined : { x: magentaX, y: magentaY }}
-        animate={prefersReducedMotion ? undefined : { scale: [1, 1.06, 1] }}
-        transition={{ duration: 5.8, repeat: Infinity, ease: 'easeInOut', delay: 0.7 }}
+        initial={prefersReducedMotion ? undefined : { scale: 0.88, opacity: 0 }}
+        animate={prefersReducedMotion ? undefined : { scale: 1, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 130, damping: 20, delay: 0.12 }}
         className="pointer-events-none absolute right-[1%] top-[24%] h-[44%] w-[36%] rounded-full bg-[#EE3B88]"
       />
       <motion.div
         aria-hidden="true"
         style={prefersReducedMotion ? undefined : { x: yellowX, y: yellowY }}
-        animate={prefersReducedMotion ? undefined : { scale: [1, 1.07, 1] }}
-        transition={{ duration: 7.2, repeat: Infinity, ease: 'easeInOut', delay: 1.2 }}
+        initial={prefersReducedMotion ? undefined : { scale: 0.88, opacity: 0 }}
+        animate={prefersReducedMotion ? undefined : { scale: 1, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 130, damping: 20, delay: 0.2 }}
         className="pointer-events-none absolute right-[11%] bottom-[4%] h-[34%] w-[28%] rounded-full bg-[#FFD13B]"
       />
 
@@ -135,7 +138,7 @@ export function HeroShowcase({
         />
       </motion.svg>
 
-      {/* Main focal product card: Sublimated T-shirt */}
+      {/* Main focal product card */}
       <motion.div
         style={prefersReducedMotion ? undefined : { y: scrollMainY }}
         initial={prefersReducedMotion ? undefined : { opacity: 0, y: 28, scale: 0.9 }}
@@ -145,25 +148,28 @@ export function HeroShowcase({
       >
         <motion.button
           type="button"
-          onClick={() => onSelectProduct('camisetas')}
-          aria-label="Cotizar camisetas sublimadas desde RD$250"
+          onClick={() => onSelectProduct(shirt.id)}
+          aria-label={`Ver ${shirt.title} desde ${shirt.priceLabel}`}
           style={
             prefersReducedMotion ? undefined : { x: shirtX, y: shirtY, rotate: shirtRotate }
           }
           whileHover={prefersReducedMotion ? undefined : { scale: 1.045, y: -4 }}
           whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
-          className="h-full w-full overflow-hidden rounded-3xl border-[3px] border-white bg-[#00A8C8] shadow-[0_26px_54px_-18px_rgba(11,13,18,0.42)] cursor-pointer"
+          className="glass-hero-frame relative h-full w-full overflow-hidden rounded-[26px] p-2 cursor-pointer"
         >
-          <img
-            src={mainSrc}
-            alt={shirt.imageAlt}
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <div className="glass-product-stage relative h-full w-full overflow-hidden rounded-[17px] bg-[#00A8C8]">
+            <img
+              src={mainSrc}
+              alt={shirt.imageAlt}
+              referrerPolicy="no-referrer"
+              className="h-full w-full object-cover"
+            />
+            <span aria-hidden="true" className="glass-photo-sheen pointer-events-none absolute inset-0" />
+          </div>
         </motion.button>
       </motion.div>
 
-      {/* Foreground left: Embroidered Cap */}
+      {/* Foreground left */}
       <motion.div
         style={prefersReducedMotion ? undefined : { x: scrollLeftX, y: scrollLeftY }}
         initial={prefersReducedMotion ? undefined : { opacity: 0, x: -32, y: 24, scale: 0.88 }}
@@ -173,23 +179,26 @@ export function HeroShowcase({
       >
         <motion.button
           type="button"
-          onClick={() => onSelectProduct('gorras')}
-          aria-label="Cotizar gorras y uniformes bordados desde RD$400"
+          onClick={() => onSelectProduct(cap.id)}
+          aria-label={`Ver ${cap.title} desde ${cap.priceLabel}`}
           style={prefersReducedMotion ? undefined : { x: capX, y: capY, rotate: capRotate }}
           whileHover={prefersReducedMotion ? undefined : { scale: 1.06, rotate: -1 }}
           whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
-          className="h-full w-full overflow-hidden rounded-2xl border-[3px] border-white bg-[#EE3B88] shadow-[0_24px_44px_-14px_rgba(11,13,18,0.44)] -rotate-3 cursor-pointer"
+          className="glass-hero-frame relative h-full w-full overflow-hidden rounded-[20px] p-1.5 -rotate-3 cursor-pointer"
         >
-          <img
-            src={leftSrc}
-            alt={cap.imageAlt}
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <div className="glass-product-stage relative h-full w-full overflow-hidden rounded-[13px] bg-[#EE3B88]">
+            <img
+              src={leftSrc}
+              alt={cap.imageAlt}
+              referrerPolicy="no-referrer"
+              className="h-full w-full object-cover"
+            />
+            <span aria-hidden="true" className="glass-photo-sheen pointer-events-none absolute inset-0" />
+          </div>
         </motion.button>
       </motion.div>
 
-      {/* Foreground right: DTF Film Roll */}
+      {/* Foreground right */}
       <motion.div
         style={prefersReducedMotion ? undefined : { x: scrollRightX, y: scrollRightY }}
         initial={prefersReducedMotion ? undefined : { opacity: 0, x: 32, y: 28, scale: 0.88 }}
@@ -199,19 +208,22 @@ export function HeroShowcase({
       >
         <motion.button
           type="button"
-          onClick={() => onSelectProduct('dtf')}
-          aria-label="Cotizar impresión DTF desde RD$300"
+          onClick={() => onSelectProduct(dtf.id)}
+          aria-label={`Ver ${dtf.title} desde ${dtf.priceLabel}`}
           style={prefersReducedMotion ? undefined : { x: dtfX, y: dtfY, rotate: dtfRotate }}
           whileHover={prefersReducedMotion ? undefined : { scale: 1.06, rotate: 1 }}
           whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
-          className="h-full w-full overflow-hidden rounded-2xl border-[3px] border-white bg-[#FFD13B] shadow-[0_24px_44px_-14px_rgba(11,13,18,0.4)] rotate-3 cursor-pointer"
+          className="glass-hero-frame relative h-full w-full overflow-hidden rounded-[20px] p-1.5 rotate-3 cursor-pointer"
         >
-          <img
-            src={rightSrc}
-            alt={dtf.imageAlt}
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-          />
+          <div className="glass-product-stage relative h-full w-full overflow-hidden rounded-[13px] bg-[#FFD13B]">
+            <img
+              src={rightSrc}
+              alt={dtf.imageAlt}
+              referrerPolicy="no-referrer"
+              className="h-full w-full object-cover"
+            />
+            <span aria-hidden="true" className="glass-photo-sheen pointer-events-none absolute inset-0" />
+          </div>
         </motion.button>
       </motion.div>
     </div>

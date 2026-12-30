@@ -115,7 +115,7 @@ export function FolderSection({
   if (prefersReducedMotion) {
     return (
       <div id={id} className={`relative -mt-6 pt-8 scroll-mt-16 ${zIndexClass}`}>
-        <div className="mx-auto max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] px-6 lg:px-10">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-10">
           <div className={`flex ${tabOffsetClassName}`}>
             <div
               className={`relative inline-flex items-center gap-2 rounded-t-2xl px-6 py-2.5 text-[11px] font-extrabold tracking-[0.09em] uppercase ${tabTextClassName}`}
@@ -161,7 +161,7 @@ export function FolderSection({
           transition={{ duration: 0.56, ease: [0.16, 1, 0.3, 1] }}
         >
           {/* Top stack: 3 Fanning Inner Document Sheets + Die-Cut Ear Tab + Unclipping Latch */}
-          <div className="relative mx-auto max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] px-6 lg:px-10">
+          <div className="relative mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-10">
             {/* Sheet 1 — Left fanning sheet */}
             <motion.div
               aria-hidden="true"
@@ -306,7 +306,7 @@ export function FolderSection({
                   transition={{ type: 'spring', stiffness: 420, damping: 20 }}
                   style={{ backgroundColor: accentColor }}
                   aria-label={`Abrir carpeta ${tabIndex} ${tabLabel}`}
-                  className={`group relative inline-flex items-center gap-2.5 rounded-t-[20px] px-6 pt-3 pb-3.5 text-[11px] font-extrabold tracking-[0.09em] uppercase shadow-[0_-14px_30px_-12px_rgba(11,13,18,0.38)] cursor-pointer ${tabTextClassName}`}
+                  className={`group relative inline-flex min-h-[44px] items-center gap-2.5 rounded-t-[20px] px-4 sm:px-6 pt-3 pb-3.5 text-[11px] font-extrabold tracking-[0.09em] uppercase shadow-[0_-14px_30px_-12px_rgba(11,13,18,0.38)] cursor-pointer ${tabTextClassName}`}
                 >
                   {/* Seamless sloped left & right folder-shoulder curves */}
                   <svg
