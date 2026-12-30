@@ -60,10 +60,10 @@ export function MobileBottomNav({
       className="fixed bottom-[max(12px,env(safe-area-inset-bottom))] left-1/2 z-40 w-[min(94vw,404px)] -translate-x-1/2 md:hidden"
     >
       <div
-        className={`ios-glass flex items-center justify-between gap-2 rounded-[28px] border p-1.5 shadow-[0_18px_44px_-16px_rgba(11,13,18,0.45)] ${
+        className={`b-shadow-lg ios-glass flex items-center justify-between gap-2 rounded-[28px] border p-1.5 ${
           isDark
-            ? 'border-white/14 bg-[#111725]/82 text-white'
-            : 'border-black/10 bg-white/84 text-[#0B0D12]'
+            ? 'bg-[#111725]/82 text-white'
+            : 'bg-white/84 text-[#0B0D12]'
         }`}
       >
         {items.map((item) => {
@@ -78,13 +78,13 @@ export function MobileBottomNav({
               initial={item.id === 'carrito' && cartPulseNonce > 0 ? { scale: 1 } : false}
               animate={
                 item.id === 'carrito' && cartPulseNonce > 0
-                  ? { scale: [1, 1.24, 0.92, 1] }
+                  ? { scale: [1, 1.1, 1] }
                   : undefined
               }
               transition={
                 item.id === 'carrito' && cartPulseNonce > 0
-                  ? { duration: 0.44, ease: [0.22, 1, 0.36, 1] }
-                  : { type: 'spring', stiffness: 520, damping: 28 }
+                  ? { duration: 0.32, ease: [0.22, 1, 0.36, 1] }
+                  : { type: 'spring', stiffness: 460, damping: 32 }
               }
               onClick={item.onClick}
               aria-label={item.label}
@@ -100,8 +100,8 @@ export function MobileBottomNav({
               {isActive && (
                 <motion.span
                   layoutId="mobile-bottom-nav-pill"
-                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                  className="absolute inset-0 rounded-[22px] theme-accent-bg shadow-[0_8px_18px_-8px_rgba(209,17,107,0.68)]"
+                  transition={{ type: 'spring', stiffness: 440, damping: 36 }}
+                  className="absolute inset-0 rounded-[22px] theme-accent-bg shadow-[0_4px_12px_-6px_rgba(191,38,104,0.42)]"
                   aria-hidden="true"
                 />
               )}
@@ -120,11 +120,11 @@ export function MobileBottomNav({
                     initial={{ scale: 0.6 }}
                     animate={{ scale: 1 }}
                     transition={{ type: 'spring', stiffness: 560, damping: 20 }}
-                    className={`absolute -right-2.5 -top-1.5 inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-extrabold tabular-nums ring-[1.5px] ${
+                    className={`absolute -right-2.5 -top-1.5 inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold tabular-nums ring-[1.5px] ${
                       isDark ? 'ring-[#111725]' : 'ring-white'
                     } ${
                       isActive
-                        ? 'bg-[#FFD13B] text-[#0B0D12]'
+                        ? 'bg-white text-[#11151D]'
                         : 'theme-accent-bg text-white'
                     }`}
                   >

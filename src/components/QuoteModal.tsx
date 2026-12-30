@@ -284,7 +284,7 @@ export function QuoteModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 8 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="safe-pb relative max-h-[92dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-2xl bg-white shadow-2xl border border-gray-200 focus:outline-none"
+            className="b-shadow-lg safe-pb relative max-h-[92dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-2xl bg-white border focus:outline-none"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-gray-200 bg-white/95 backdrop-blur-sm px-4 sm:px-6 py-3.5 sm:py-4">
@@ -496,7 +496,7 @@ export function QuoteModal({
                           <img
                             src={previewDataUrl}
                             alt={fileName}
-                            className="h-12 w-12 rounded-lg border border-gray-200 object-contain bg-white shrink-0"
+                            className="img-edge h-12 w-12 rounded-lg object-contain bg-white shrink-0"
                           />
                         ) : (
                           <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 shrink-0">

@@ -166,7 +166,7 @@ export function Header({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 6, scale: 0.98 }}
                   transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                  className="fixed left-1/2 top-[76px] z-50 w-[min(92vw,760px)] -translate-x-1/2 overflow-hidden rounded-2xl border theme-card shadow-[0_24px_56px_-18px_rgba(11,13,18,0.28)]"
+                  className="b-shadow-md fixed left-1/2 top-[76px] z-50 max-h-[calc(100dvh-96px)] w-[min(92vw,760px)] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-2xl border theme-card"
                 >
                   <div className="flex items-center justify-between border-b border-[var(--site-border)] theme-surface px-6 py-3.5">
                     <div>
@@ -291,7 +291,7 @@ export function Header({
               aria-haspopup="menu"
               aria-label={`Cambiar color de la página (actual: ${activeThemeOption.label})`}
               title="Cambiar color de la página"
-              className="inline-flex h-11 min-w-[44px] md:h-10 items-center justify-center gap-2 rounded-full border theme-card px-2.5 sm:px-3 text-xs font-bold shadow-xs transition-transform duration-150 hover:scale-[1.03] cursor-pointer"
+              className="b-shadow-sm inline-flex h-11 min-w-[44px] md:h-10 items-center justify-center gap-2 rounded-full border theme-card px-2.5 sm:px-3 text-xs font-bold transition-transform duration-150 hover:scale-[1.03] cursor-pointer"
             >
               <Palette className="h-4 w-4 theme-accent" aria-hidden="true" />
               <span
@@ -310,7 +310,7 @@ export function Header({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 6, scale: 0.96 }}
                   transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                  className="absolute right-0 top-12 z-50 w-52 overflow-hidden rounded-2xl border theme-card p-2 shadow-[0_20px_48px_-16px_rgba(11,13,18,0.32)]"
+                  className="b-shadow-md absolute right-0 top-12 z-50 w-52 overflow-hidden rounded-2xl border theme-card p-2"
                 >
                   <p className="px-2.5 pt-1 pb-2 text-[10px] font-extrabold uppercase tracking-[0.08em] theme-subtle">
                     Color de la página

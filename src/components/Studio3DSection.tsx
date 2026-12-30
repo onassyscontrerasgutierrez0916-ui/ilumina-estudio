@@ -153,6 +153,10 @@ export function Studio3DSection({
     : `${WRAP_CANVAS_WIDTH}×${WRAP_CANVAS_HEIGHT}`;
 
   const handleSelectVessel = (nextId: VesselId) => {
+    if (nextId === vesselId) {
+      viewerRef.current?.replayReveal();
+      return;
+    }
     const meta = VESSEL_OPTIONS.find((item) => item.id === nextId);
     if (!meta) return;
     setVesselId(nextId);
@@ -416,10 +420,10 @@ export function Studio3DSection({
               {/* Vertical zoom slider rail (+ closer / − farther) */}
               <div
                 aria-label="Control vertical de acercamiento"
-                className={`absolute right-1.5 sm:right-2.5 top-1/2 -translate-y-1/2 z-10 flex flex-col items-center gap-1 rounded-full border py-1.5 px-0.5 sm:px-1 shadow-sm ${
+                className={`b-shadow-sm absolute right-1.5 sm:right-2.5 top-1/2 -translate-y-1/2 z-10 flex flex-col items-center gap-1 rounded-full border py-1.5 px-0.5 sm:px-1 ${
                   isDarkPage
-                    ? 'border-white/15 bg-[#121723]/88 text-white'
-                    : 'border-[var(--site-border)] bg-white/92 text-[var(--site-text)]'
+                    ? 'bg-[#121723]/88 text-white'
+                    : 'bg-white/92 text-[var(--site-text)]'
                 }`}
               >
                 <button
@@ -543,7 +547,7 @@ export function Studio3DSection({
           </div>
 
           {/* RIGHT: Guided, ultra-intuitive 1-2-3 Customizer Card */}
-          <div className="lg:col-span-5 rounded-3xl border theme-card p-5 sm:p-6 shadow-[0_12px_36px_-22px_rgba(11,13,18,0.18)] space-y-5 lg:space-y-6">
+          <div className="b-shadow-md lg:col-span-5 rounded-3xl border theme-card p-5 sm:p-6 space-y-5 lg:space-y-6">
             {/* Mobile iOS Segmented Step Bar so the 3D product stays in view */}
             <div
               role="tablist"
@@ -657,8 +661,9 @@ export function Studio3DSection({
               {!photoImage ? (
                 <button
                   type="button"
+                  data-active={isDragOver ? 'true' : 'false'}
                   onClick={() => fileInputRef.current?.click()}
-                  className={`flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed py-5 px-4 text-center transition-colors cursor-pointer ${
+                  className={`ai-rim-upload flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed py-5 px-4 text-center transition-colors cursor-pointer ${
                     isDarkPage
                       ? 'border-white/25 bg-white/5 hover:border-[var(--site-accent)] hover:bg-[color-mix(in_srgb,var(--site-accent)_10%,transparent)]'
                       : 'border-[var(--site-border)] bg-[var(--site-canvas)] hover:border-[var(--site-accent)] hover:bg-[color-mix(in_srgb,var(--site-accent)_6%,transparent)]'
@@ -687,7 +692,7 @@ export function Studio3DSection({
                       <img
                         src={photoThumb}
                         alt="Tu foto"
-                        className="h-12 w-12 rounded-xl object-cover shrink-0 border border-black/10"
+                        className="img-edge h-12 w-12 rounded-xl object-cover shrink-0"
                       />
                     )}
                     <div className="min-w-0 flex-1">

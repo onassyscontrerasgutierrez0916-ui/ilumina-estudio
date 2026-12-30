@@ -93,47 +93,47 @@ export function HeroShowcase({
       onPointerLeave={handlePointerLeave}
       className="relative mx-auto w-full max-w-[540px] aspect-[540/430] select-none"
     >
-      {/* Background CMY vibrant ink circles — staged entrance, pointer/scroll reactive (no idle loop) */}
+      {/* Background CMY ink circles — softened pigment so product photos stay primary */}
       <motion.div
         aria-hidden="true"
         style={prefersReducedMotion ? undefined : { x: cyanX, y: cyanY }}
-        initial={prefersReducedMotion ? undefined : { scale: 0.9, opacity: 0 }}
-        animate={prefersReducedMotion ? undefined : { scale: 1, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 130, damping: 20, delay: 0.04 }}
-        className="pointer-events-none absolute left-[10%] top-[4%] h-[62%] w-[52%] rounded-full bg-[#00A8C8]"
+        initial={prefersReducedMotion ? undefined : { scale: 0.96, opacity: 0 }}
+        animate={prefersReducedMotion ? undefined : { scale: 1, opacity: 0.72 }}
+        transition={{ duration: 0.65, delay: 0.04, ease: [0.22, 1, 0.36, 1] }}
+        className="pointer-events-none absolute left-[10%] top-[4%] h-[62%] w-[52%] rounded-full bg-[#2496AD]"
       />
       <motion.div
         aria-hidden="true"
         style={prefersReducedMotion ? undefined : { x: magentaX, y: magentaY }}
-        initial={prefersReducedMotion ? undefined : { scale: 0.88, opacity: 0 }}
-        animate={prefersReducedMotion ? undefined : { scale: 1, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 130, damping: 20, delay: 0.12 }}
-        className="pointer-events-none absolute right-[1%] top-[24%] h-[44%] w-[36%] rounded-full bg-[#EE3B88]"
+        initial={prefersReducedMotion ? undefined : { scale: 0.96, opacity: 0 }}
+        animate={prefersReducedMotion ? undefined : { scale: 1, opacity: 0.68 }}
+        transition={{ duration: 0.65, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+        className="pointer-events-none absolute right-[1%] top-[24%] h-[44%] w-[36%] rounded-full bg-[#C95084]"
       />
       <motion.div
         aria-hidden="true"
         style={prefersReducedMotion ? undefined : { x: yellowX, y: yellowY }}
-        initial={prefersReducedMotion ? undefined : { scale: 0.88, opacity: 0 }}
-        animate={prefersReducedMotion ? undefined : { scale: 1, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 130, damping: 20, delay: 0.2 }}
-        className="pointer-events-none absolute right-[11%] bottom-[4%] h-[34%] w-[28%] rounded-full bg-[#FFD13B]"
+        initial={prefersReducedMotion ? undefined : { scale: 0.96, opacity: 0 }}
+        animate={prefersReducedMotion ? undefined : { scale: 1, opacity: 0.68 }}
+        transition={{ duration: 0.65, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
+        className="pointer-events-none absolute right-[11%] bottom-[4%] h-[34%] w-[28%] rounded-full bg-[#EBC960]"
       />
 
-      {/* Playful hand-drawn ink spark rays top-right */}
+      {/* Restrained ink spark accent top-right */}
       <motion.svg
         aria-hidden="true"
         viewBox="0 0 64 64"
         fill="none"
-        initial={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.6 }}
-        animate={prefersReducedMotion ? undefined : { opacity: 1, scale: 1 }}
-        transition={{ duration: 0.55, delay: 0.45, type: 'spring', stiffness: 220, damping: 16 }}
+        initial={prefersReducedMotion ? undefined : { opacity: 0 }}
+        animate={prefersReducedMotion ? undefined : { opacity: 0.32 }}
+        transition={{ duration: 0.6, delay: 0.32, ease: [0.22, 1, 0.36, 1] }}
         style={prefersReducedMotion ? undefined : { rotate: scrollSparksRotate }}
-        className="pointer-events-none absolute right-[6%] top-[4%] h-12 w-12 theme-text"
+        className="pointer-events-none absolute right-[6%] top-[4%] h-10 w-10 theme-text"
       >
         <path
           d="M14 48L28 16M26 52L46 28M34 56L56 44"
           stroke="currentColor"
-          strokeWidth="4.5"
+          strokeWidth="3"
           strokeLinecap="round"
         />
       </motion.svg>
@@ -141,9 +141,9 @@ export function HeroShowcase({
       {/* Main focal product card */}
       <motion.div
         style={prefersReducedMotion ? undefined : { y: scrollMainY }}
-        initial={prefersReducedMotion ? undefined : { opacity: 0, y: 28, scale: 0.9 }}
+        initial={prefersReducedMotion ? undefined : { opacity: 0, y: 14, scale: 0.97 }}
         animate={prefersReducedMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
-        transition={{ type: 'spring', stiffness: 150, damping: 18, delay: 0.12 }}
+        transition={{ duration: 0.55, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
         className="absolute left-[22%] top-[7%] z-10 w-[56%] aspect-[4/3]"
       >
         <motion.button
@@ -153,16 +153,16 @@ export function HeroShowcase({
           style={
             prefersReducedMotion ? undefined : { x: shirtX, y: shirtY, rotate: shirtRotate }
           }
-          whileHover={prefersReducedMotion ? undefined : { scale: 1.045, y: -4 }}
-          whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
+          whileHover={prefersReducedMotion ? undefined : { scale: 1.025, y: -2 }}
+          whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
           className="glass-hero-frame relative h-full w-full overflow-hidden rounded-[26px] p-2 cursor-pointer"
         >
-          <div className="glass-product-stage relative h-full w-full overflow-hidden rounded-[17px] bg-[#00A8C8]">
+          <div className="glass-product-stage relative h-full w-full overflow-hidden rounded-[17px] bg-[#2496AD]">
             <img
               src={mainSrc}
               alt={shirt.imageAlt}
               referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
+              className="img-edge h-full w-full object-cover"
             />
             <span aria-hidden="true" className="glass-photo-sheen pointer-events-none absolute inset-0" />
           </div>
@@ -172,9 +172,9 @@ export function HeroShowcase({
       {/* Foreground left */}
       <motion.div
         style={prefersReducedMotion ? undefined : { x: scrollLeftX, y: scrollLeftY }}
-        initial={prefersReducedMotion ? undefined : { opacity: 0, x: -32, y: 24, scale: 0.88 }}
+        initial={prefersReducedMotion ? undefined : { opacity: 0, x: -16, y: 12, scale: 0.96 }}
         animate={prefersReducedMotion ? undefined : { opacity: 1, x: 0, y: 0, scale: 1 }}
-        transition={{ type: 'spring', stiffness: 145, damping: 17, delay: 0.24 }}
+        transition={{ duration: 0.55, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
         className="absolute left-[2%] bottom-[8%] z-20 w-[44%] aspect-[4/3]"
       >
         <motion.button
@@ -182,16 +182,16 @@ export function HeroShowcase({
           onClick={() => onSelectProduct(cap.id)}
           aria-label={`Ver ${cap.title} desde ${cap.priceLabel}`}
           style={prefersReducedMotion ? undefined : { x: capX, y: capY, rotate: capRotate }}
-          whileHover={prefersReducedMotion ? undefined : { scale: 1.06, rotate: -1 }}
-          whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
-          className="glass-hero-frame relative h-full w-full overflow-hidden rounded-[20px] p-1.5 -rotate-3 cursor-pointer"
+          whileHover={prefersReducedMotion ? undefined : { scale: 1.03, rotate: -1 }}
+          whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+          className="glass-hero-frame relative h-full w-full overflow-hidden rounded-[20px] p-1.5 -rotate-2 cursor-pointer"
         >
-          <div className="glass-product-stage relative h-full w-full overflow-hidden rounded-[13px] bg-[#EE3B88]">
+          <div className="glass-product-stage relative h-full w-full overflow-hidden rounded-[13px] bg-[#C95084]">
             <img
               src={leftSrc}
               alt={cap.imageAlt}
               referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
+              className="img-edge h-full w-full object-cover"
             />
             <span aria-hidden="true" className="glass-photo-sheen pointer-events-none absolute inset-0" />
           </div>
@@ -201,9 +201,9 @@ export function HeroShowcase({
       {/* Foreground right */}
       <motion.div
         style={prefersReducedMotion ? undefined : { x: scrollRightX, y: scrollRightY }}
-        initial={prefersReducedMotion ? undefined : { opacity: 0, x: 32, y: 28, scale: 0.88 }}
+        initial={prefersReducedMotion ? undefined : { opacity: 0, x: 16, y: 14, scale: 0.96 }}
         animate={prefersReducedMotion ? undefined : { opacity: 1, x: 0, y: 0, scale: 1 }}
-        transition={{ type: 'spring', stiffness: 145, damping: 17, delay: 0.34 }}
+        transition={{ duration: 0.55, delay: 0.22, ease: [0.22, 1, 0.36, 1] }}
         className="absolute right-[4%] bottom-[6%] z-20 w-[40%] aspect-[4/3]"
       >
         <motion.button
@@ -211,16 +211,16 @@ export function HeroShowcase({
           onClick={() => onSelectProduct(dtf.id)}
           aria-label={`Ver ${dtf.title} desde ${dtf.priceLabel}`}
           style={prefersReducedMotion ? undefined : { x: dtfX, y: dtfY, rotate: dtfRotate }}
-          whileHover={prefersReducedMotion ? undefined : { scale: 1.06, rotate: 1 }}
-          whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
-          className="glass-hero-frame relative h-full w-full overflow-hidden rounded-[20px] p-1.5 rotate-3 cursor-pointer"
+          whileHover={prefersReducedMotion ? undefined : { scale: 1.03, rotate: 1 }}
+          whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+          className="glass-hero-frame relative h-full w-full overflow-hidden rounded-[20px] p-1.5 rotate-2 cursor-pointer"
         >
-          <div className="glass-product-stage relative h-full w-full overflow-hidden rounded-[13px] bg-[#FFD13B]">
+          <div className="glass-product-stage relative h-full w-full overflow-hidden rounded-[13px] bg-[#EBC960]">
             <img
               src={rightSrc}
               alt={dtf.imageAlt}
               referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
+              className="img-edge h-full w-full object-cover"
             />
             <span aria-hidden="true" className="glass-photo-sheen pointer-events-none absolute inset-0" />
           </div>

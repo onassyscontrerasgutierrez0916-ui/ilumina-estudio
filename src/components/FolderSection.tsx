@@ -51,34 +51,34 @@ export function FolderSection({
     mass: 0.45,
   });
 
-  // Whole folder lifts out of stack and settles flat as you scroll
-  const folderY = useTransform(smoothProgress, [0, 0.72, 1], [76, 12, 0]);
-  const folderScale = useTransform(smoothProgress, [0, 1], [0.925, 1]);
-  const folderRotateX = useTransform(smoothProgress, [0, 0.85, 1], [24, 4, 0]);
+  // Whole folder lifts gently out of stack and settles flat as you scroll
+  const folderY = useTransform(smoothProgress, [0, 0.72, 1], [36, 8, 0]);
+  const folderScale = useTransform(smoothProgress, [0, 1], [0.97, 1]);
+  const folderRotateX = useTransform(smoothProgress, [0, 0.85, 1], [10, 2, 0]);
 
-  // Ear tab rises dramatically ahead of the folder body
-  const tabY = useTransform(smoothProgress, [0, 0.45, 1], [22, -10, 0]);
-  const tabScaleX = useTransform(smoothProgress, [0, 0.85, 1], [0.9, 1.02, 1]);
-  const tabProgressScale = useTransform(smoothProgress, [0, 1], [0.06, 1]);
+  // Ear tab rises quietly ahead of the folder body
+  const tabY = useTransform(smoothProgress, [0, 0.45, 1], [12, -4, 0]);
+  const tabScaleX = useTransform(smoothProgress, [0, 0.85, 1], [0.96, 1.005, 1]);
+  const tabProgressScale = useTransform(smoothProgress, [0, 1], [0.08, 1]);
 
   // 3D hinged front flap inside the ear-tab mini-folder icon
-  const iconFlapSkewX = useTransform(smoothProgress, [0, 1], [0, -28]);
-  const iconFlapScaleY = useTransform(smoothProgress, [0, 1], [1, 0.56]);
+  const iconFlapSkewX = useTransform(smoothProgress, [0, 1], [0, -16]);
+  const iconFlapScaleY = useTransform(smoothProgress, [0, 1], [1, 0.72]);
 
-  // Three staggered document sheets fanning out in a real arc as the folder opens
-  const leftSheetY = useTransform(smoothProgress, [0, 0.48, 1], [28, -38, -14]);
-  const leftSheetRotate = useTransform(smoothProgress, [0, 0.48, 1], [-0.8, -4.4, -1.8]);
-  const leftSheetX = useTransform(smoothProgress, [0, 0.48, 1], [0, -14, -4]);
-  const leftSheetOpacity = useTransform(smoothProgress, [0, 0.2, 0.85, 1], [0.35, 1, 0.92, 0.82]);
+  // Three staggered document sheets fanning softly as the folder opens
+  const leftSheetY = useTransform(smoothProgress, [0, 0.48, 1], [18, -22, -8]);
+  const leftSheetRotate = useTransform(smoothProgress, [0, 0.48, 1], [-0.4, -2.0, -0.8]);
+  const leftSheetX = useTransform(smoothProgress, [0, 0.48, 1], [0, -8, -2]);
+  const leftSheetOpacity = useTransform(smoothProgress, [0, 0.2, 0.85, 1], [0.25, 0.88, 0.8, 0.68]);
 
-  const centerSheetY = useTransform(smoothProgress, [0, 0.54, 1], [32, -46, -18]);
-  const centerSheetRotate = useTransform(smoothProgress, [0, 0.54, 1], [0.3, -0.6, 0.2]);
-  const centerSheetOpacity = useTransform(smoothProgress, [0, 0.22, 0.85, 1], [0.4, 1, 0.95, 0.86]);
+  const centerSheetY = useTransform(smoothProgress, [0, 0.54, 1], [20, -28, -10]);
+  const centerSheetRotate = useTransform(smoothProgress, [0, 0.54, 1], [0.2, -0.3, 0.1]);
+  const centerSheetOpacity = useTransform(smoothProgress, [0, 0.22, 0.85, 1], [0.3, 0.92, 0.84, 0.74]);
 
-  const rightSheetY = useTransform(smoothProgress, [0, 0.6, 1], [26, -32, -10]);
-  const rightSheetRotate = useTransform(smoothProgress, [0, 0.6, 1], [0.7, 3.8, 1.4]);
-  const rightSheetX = useTransform(smoothProgress, [0, 0.6, 1], [0, 14, 4]);
-  const rightSheetOpacity = useTransform(smoothProgress, [0, 0.25, 0.85, 1], [0.35, 1, 0.9, 0.78]);
+  const rightSheetY = useTransform(smoothProgress, [0, 0.6, 1], [16, -20, -6]);
+  const rightSheetRotate = useTransform(smoothProgress, [0, 0.6, 1], [0.3, 1.8, 0.6]);
+  const rightSheetX = useTransform(smoothProgress, [0, 0.6, 1], [0, 8, 2]);
+  const rightSheetOpacity = useTransform(smoothProgress, [0, 0.25, 0.85, 1], [0.25, 0.86, 0.78, 0.66]);
 
   // Folder clasp latch unlocks and swings upward before the lid opens
   const claspRotate = useTransform(smoothProgress, [0, 0.28, 0.52], [0, -14, -42]);
@@ -87,21 +87,21 @@ export function FolderSection({
   const claspPinScale = useTransform(smoothProgress, [0, 0.24, 0.45], [1, 1.18, 0.6]);
 
   // Solid beveled cardstock top lid hinged upward across the top spine
-  const lidRotateX = useTransform(smoothProgress, [0.06, 0.78, 1], [0, -76, -95]);
-  const lidOpacity = useTransform(smoothProgress, [0.06, 0.64, 0.94], [0.96, 0.42, 0]);
+  const lidRotateX = useTransform(smoothProgress, [0.06, 0.78, 1], [0, -56, -72]);
+  const lidOpacity = useTransform(smoothProgress, [0.06, 0.64, 0.94], [0.68, 0.24, 0]);
 
   // Inner crease shadow projected down onto folder contents while lid is partially shut
-  const creaseShadowOpacity = useTransform(smoothProgress, [0, 0.55, 0.98], [0.65, 0.28, 0]);
-  const creaseShadowScaleY = useTransform(smoothProgress, [0, 0.85, 1], [1.2, 0.65, 0.1]);
+  const creaseShadowOpacity = useTransform(smoothProgress, [0, 0.55, 0.98], [0.36, 0.14, 0]);
+  const creaseShadowScaleY = useTransform(smoothProgress, [0, 0.85, 1], [1.05, 0.55, 0.1]);
 
-  // Glossy specular light sweep gliding left-to-right across the folder spine
+  // Specular light sweep gliding left-to-right across the folder spine
   const sheenX = useTransform(smoothProgress, [0.12, 0.96], ['-120%', '140%']);
-  const sheenOpacity = useTransform(smoothProgress, [0.12, 0.5, 0.96], [0, 0.78, 0]);
+  const sheenOpacity = useTransform(smoothProgress, [0.12, 0.5, 0.96], [0, 0.36, 0]);
 
-  // Inner section contents rise cleanly up out of the folder pocket
-  const innerY = useTransform(smoothProgress, [0, 0.92, 1], [44, 4, 0]);
-  const innerScale = useTransform(smoothProgress, [0, 1], [0.982, 1]);
-  const innerOpacity = useTransform(smoothProgress, [0, 0.38, 1], [0.48, 0.92, 1]);
+  // Inner section contents rise gently out of the folder pocket
+  const innerY = useTransform(smoothProgress, [0, 0.92, 1], [20, 2, 0]);
+  const innerScale = useTransform(smoothProgress, [0, 1], [0.99, 1]);
+  const innerOpacity = useTransform(smoothProgress, [0, 0.38, 1], [0.72, 0.95, 1]);
 
   // Determine clasp/text accent contrast
   const secondarySheetColor = sheetAccentColor ?? '#FFFFFF';
@@ -413,9 +413,9 @@ export function FolderSection({
 
           {/* Physical Folder Body */}
           <div
-            className={`relative rounded-t-[30px] sm:rounded-t-[38px] shadow-[0_-30px_68px_-20px_rgba(11,13,18,0.38)] ${surfaceClassName}`}
+            className={`relative rounded-t-[30px] sm:rounded-t-[38px] shadow-[0_-18px_42px_-22px_rgba(11,13,18,0.2)] ${surfaceClassName}`}
             style={{
-              borderTop: `5px solid ${accentColor}`,
+              borderTop: `3px solid ${accentColor}`,
               perspective: '1250px',
             }}
           >

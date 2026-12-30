@@ -24,6 +24,7 @@ import { getColorBaseHex, getProductTint } from '../utils/productTheme';
 interface ProductDetailModalProps {
   open: boolean;
   product: ProductItem | null;
+  initialOption?: string | null;
   allProducts?: ProductItem[];
   isFavorite: boolean;
   promoConfig?: PromoConfig;
@@ -39,6 +40,7 @@ interface ProductDetailModalProps {
 export function ProductDetailModal({
   open,
   product,
+  initialOption = null,
   allProducts = [],
   isFavorite,
   promoConfig = DEFAULT_PROMO_CONFIG,
@@ -76,13 +78,17 @@ export function ProductDetailModal({
 
   useEffect(() => {
     if (!open || !product) return;
-    setSelectedOption(product.options[0] ?? '');
+    const validInitial =
+      initialOption && product.options.includes(initialOption)
+        ? initialOption
+        : product.options[0] ?? '';
+    setSelectedOption(validInitial);
     setSelectedColor(product.colorBaseOptions?.[0] ?? '');
     setQuantity(Math.max(product.minQty, 1));
     setActiveImageIdx(0);
     setFailedPhotos({});
     setCopiedShare(false);
-  }, [open, product]);
+  }, [open, product, initialOption]);
 
   const handleShare = async () => {
     if (!product) return;
@@ -271,7 +277,7 @@ export function ProductDetailModal({
 
                 {/* Main Hero Product Photo framed in subtle optical glass on desktop */}
                 <div className="relative aspect-[4/3.4] md:aspect-[4/3.5] md:my-4 w-full overflow-hidden md:rounded-[26px] md:border md:border-white/75 md:bg-white/45 md:p-2 md:shadow-[0_22px_44px_-20px_rgba(15,23,42,0.28),inset_1.5px_1.5px_1px_rgba(255,255,255,0.92),inset_0_-4px_10px_-4px_rgba(15,23,42,0.08)] md:backdrop-blur-xl">
-                  <div className="relative h-full w-full overflow-hidden md:rounded-[17px] md:outline md:outline-1 md:-outline-offset-1 md:outline-black/10">
+                  <div className="relative h-full w-full overflow-hidden md:rounded-[17px] md:outline md:outline-1 md:-outline-offset-1 md:outline-[var(--image-outline)]">
                     {failedPhotos[currentPhoto] ? (
                       <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-white/60 p-6 text-center text-[#344054]">
                         <ImageIcon className="h-8 w-8 opacity-50" aria-hidden="true" />
@@ -570,7 +576,7 @@ export function ProductDetailModal({
                         <p className="mb-2.5 text-xs font-extrabold uppercase tracking-[0.05em] theme-subtle">
                           También te puede interesar
                         </p>
-                        <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2 sm:gap-2.5">
+                        <div className="-mx-4 px-4 sm:mx-0 sm:px-0 flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-2 pt-0.5 no-scrollbar sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0">
                           {relatedProducts.map((rel) => {
                             const relPrice = computeProductPrice(
                               rel,
@@ -583,7 +589,7 @@ export function ProductDetailModal({
                                 key={rel.id}
                                 type="button"
                                 onClick={() => onSelectProduct(rel.id)}
-                                className="glass-mini-card group flex min-w-0 flex-col overflow-hidden rounded-[18px] p-1.5 text-left transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer"
+                                className="glass-mini-card group flex w-[42vw] max-w-[162px] shrink-0 snap-start sm:w-auto sm:max-w-none min-w-0 flex-col overflow-hidden rounded-[18px] p-1.5 text-left transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer"
                               >
                                 <div className="glass-product-stage relative aspect-[4/3] w-full overflow-hidden rounded-[11px] bg-white">
                                   <img

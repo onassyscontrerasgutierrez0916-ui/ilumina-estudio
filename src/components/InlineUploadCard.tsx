@@ -68,38 +68,22 @@ export function InlineUploadCard({ onContinueWithDesign }: InlineUploadCardProps
   };
 
   return (
-    <div className="relative flex flex-col justify-between gap-6 rounded-3xl bg-[#FFD13B] p-5 sm:p-9 lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 overflow-hidden">
+    <div className="b-shadow-md relative flex flex-col justify-between gap-6 rounded-3xl bg-[#F4D97F] p-5 sm:p-9 lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 overflow-hidden">
       <div className="relative z-10 lg:col-span-6">
-        <p className="text-[11px] font-extrabold tracking-[0.1em] uppercase text-[#0B0D12]/80">
+        <p className="text-[11px] font-semibold tracking-[0.09em] uppercase text-[#1A160B]/70">
           Hazlo a tu manera
         </p>
 
-        <h2 className="mt-2.5 font-display text-3xl sm:text-[38px] font-extrabold tracking-[-0.03em] leading-[1.03] text-[#0B0D12] text-balance">
+        <h2 className="mt-2.5 font-display text-3xl sm:text-[36px] font-bold tracking-[-0.028em] leading-[1.05] text-[#141108] text-balance">
           Tu diseño.
           <br />
           Nuestras manos.
         </h2>
 
-        <p className="mt-3 text-sm leading-relaxed text-[#0B0D12]/80 max-w-[34ch]">
+        <p className="mt-3 text-sm leading-relaxed text-[#241E0D]/75 max-w-[34ch]">
           ¿Ya tienes una idea? Sube tu archivo y cuéntanos qué quieres personalizar. Nosotros te
           ayudamos.
         </p>
-
-        {/* Playful scribble accent pointing toward the dropzone */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 80 44"
-          fill="none"
-          className="hidden lg:block absolute -top-2 -right-4 h-10 w-16 text-[#0B0D12]"
-        >
-          <path
-            d="M8 22C18 4 28 32 36 16C44 4 48 34 62 28C68 25 70 22 72 20"
-            stroke="currentColor"
-            strokeWidth="3.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
       </div>
 
       <div className="lg:col-span-6">
@@ -121,10 +105,10 @@ export function InlineUploadCard({ onContinueWithDesign }: InlineUploadCardProps
             if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
           }}
           onDrop={handleDrop}
-          className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-5 py-6 text-center transition-colors ${
+          className={`flex flex-col items-center justify-center rounded-2xl border border-dashed px-5 py-6 text-center transition-colors ${
             dragging
-              ? 'border-[#0B0D12] bg-white/55'
-              : 'border-[#0B0D12]/40 bg-[#FFE478]/65'
+              ? 'border-[#141108]/70 bg-white/60'
+              : 'border-[#141108]/25 bg-white/38'
           }`}
         >
           {selected ? (
@@ -134,7 +118,7 @@ export function InlineUploadCard({ onContinueWithDesign }: InlineUploadCardProps
                   <img
                     src={selected.previewDataUrl}
                     alt={selected.fileName}
-                    className="h-11 w-11 rounded-lg border border-black/10 bg-white object-contain shrink-0"
+                    className="img-edge h-11 w-11 rounded-lg bg-white object-contain shrink-0"
                   />
                 ) : (
                   <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-white text-[#0B0D12] shrink-0">

@@ -113,7 +113,7 @@ export function WelcomePromoModal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 30, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-            className="safe-pb relative max-h-[92dvh] w-full max-w-[400px] overflow-y-auto overscroll-contain rounded-t-[32px] sm:rounded-[32px] bg-white shadow-2xl"
+            className="b-shadow-lg safe-pb relative max-h-[92dvh] w-full max-w-[400px] overflow-y-auto overscroll-contain rounded-t-[32px] sm:rounded-[32px] bg-white"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header accent strip */}
@@ -127,8 +127,8 @@ export function WelcomePromoModal({
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
 
-              <p className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.06em] text-[#FFD13B]">
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.09em] text-[#FFD13B]">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Primera visita</span>
               </p>
               <h2
