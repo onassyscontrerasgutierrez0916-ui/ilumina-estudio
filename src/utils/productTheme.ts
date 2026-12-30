@@ -4,8 +4,10 @@ export interface ProductTint {
   softBg: string;
   canvasBg: string;
   accentText: string;
+  accentTextDark: string;
   dotColor: string;
   borderTint: string;
+  glowBg: string;
   badgeText: string;
 }
 
@@ -17,9 +19,11 @@ export function getProductTint(product: ProductItem): ProductTint {
     return {
       softBg: '#FCEBF3',
       canvasBg: 'linear-gradient(155deg, #FFF5F9 0%, #FBD6E7 55%, #F6B9D5 100%)',
-      accentText: '#D1116B',
+      accentText: '#B8145E',
+      accentTextDark: '#F9A8D4',
       dotColor: '#D1116B',
       borderTint: '#F4C6DB',
+      glowBg: 'rgba(238, 59, 136, 0.16)',
       badgeText: 'Bordado',
     };
   }
@@ -28,9 +32,11 @@ export function getProductTint(product: ProductItem): ProductTint {
     return {
       softBg: '#FFF7DA',
       canvasBg: 'linear-gradient(155deg, #FFFDF0 0%, #FFEFA8 58%, #FFE066 100%)',
-      accentText: '#9A6700',
+      accentText: '#8A5A00',
+      accentTextDark: '#FDE68A',
       dotColor: '#D99B00',
       borderTint: '#F5E096',
+      glowBg: 'rgba(255, 209, 59, 0.2)',
       badgeText: 'Impresión DTF',
     };
   }
@@ -38,9 +44,11 @@ export function getProductTint(product: ProductItem): ProductTint {
   return {
     softBg: '#E6F7FB',
     canvasBg: 'linear-gradient(155deg, #F2FBFE 0%, #CCEEF6 58%, #9CE0EF 100%)',
-    accentText: '#007A94',
+    accentText: '#006E87',
+    accentTextDark: '#67E8F9',
     dotColor: '#00A8C8',
     borderTint: '#BAE6F0',
+    glowBg: 'rgba(0, 168, 200, 0.16)',
     badgeText: product.sublimationGroup ? `Sublimación · ${product.sublimationGroup}` : 'Sublimación',
   };
 }

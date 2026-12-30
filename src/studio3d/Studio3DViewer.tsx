@@ -6,14 +6,20 @@ import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUnifo
 import {
   applyFinishToMaterial,
   buildVesselAssembly,
+  syncMaterialSurfaceMaps,
   type VesselAssembly,
 } from './models';
 import {
   CASE_CANVAS_HEIGHT,
   CASE_CANVAS_WIDTH,
+  configureTextureSampling,
+  createBottomStampTexture,
   createCeramicBumpTexture,
   createContactShadowTexture,
+  createFlashFresnelTexture,
   createMicroGrainTexture,
+  createOledScreenTexture,
+  createTpuBumpTexture,
   drawSublimationCanvas,
   WRAP_CANVAS_HEIGHT,
   WRAP_CANVAS_WIDTH,
@@ -77,20 +83,40 @@ function getPresetPose(
     }
   }
 
+  const isMug = vesselId === 'taza' || vesselId === 'taza_conica';
   const isTall = vesselId === 'termo_skinny' || vesselId === 'termo_botella';
-  const cy = vesselId === 'termo_botella' ? 1.56 : vesselId === 'termo_skinny' ? 1.5 : 0.96;
-  const dist = isTall ? 5.6 : 4.35;
+  const cy =
+    vesselId === 'termo_botella'
+      ? 1.56
+      : vesselId === 'termo_skinny'
+        ? 1.5
+        : vesselId === 'taza_conica'
+          ? 1.06
+          : 0.98;
+  const dist = isTall ? 5.6 : vesselId === 'taza_conica' ? 4.55 : 4.25;
 
   switch (preset) {
     case 'angulo':
-      return { pos: [dist * 0.62, cy + 0.78, dist * 0.78], target: [0, cy, 0] };
+      return {
+        pos: [dist * 0.64, cy + (isMug ? 0.92 : 0.78), dist * 0.76],
+        target: [0, cy, 0],
+      };
     case 'atras':
-      return { pos: [-dist * 0.32, cy + 0.42, -dist * 0.94], target: [0, cy, 0] };
+      return {
+        pos: [-dist * 0.3, cy + (isMug ? 0.56 : 0.42), -dist * 0.94],
+        target: [0, cy, 0],
+      };
     case 'arriba':
-      return { pos: [dist * 0.22, cy + dist * 0.72, dist * 0.58], target: [0, cy * 0.9, 0] };
+      return {
+        pos: [dist * 0.22, cy + dist * 0.72, dist * 0.58],
+        target: [0, cy * 0.9, 0],
+      };
     case 'frente':
     default:
-      return { pos: [0.0, cy + 0.28, dist], target: [0, cy, 0] };
+      return {
+        pos: [isMug ? 0.22 : 0.0, cy + (isMug ? 0.52 : 0.28), dist],
+        target: [0, cy, 0],
+      };
   }
 }
 
@@ -114,29 +140,36 @@ function getDesignerAnglePoses(vesselId: VesselId): AnglePoseDef[] {
 
   const isMug = vesselId === 'taza' || vesselId === 'taza_conica';
   const isTall = vesselId === 'termo_skinny' || vesselId === 'termo_botella';
-  const cy = vesselId === 'termo_botella' ? 1.56 : vesselId === 'termo_skinny' ? 1.5 : 0.96;
-  const dist = isTall ? 5.95 : 4.75;
-  const tx = isMug ? 0.14 : 0;
+  const cy =
+    vesselId === 'termo_botella'
+      ? 1.56
+      : vesselId === 'termo_skinny'
+        ? 1.5
+        : vesselId === 'taza_conica'
+          ? 1.06
+          : 0.98;
+  const dist = isTall ? 5.95 : vesselId === 'taza_conica' ? 4.95 : 4.65;
+  const tx = isMug ? 0.08 : 0;
 
   return [
     {
       label: 'Frente',
-      pos: [0.0, cy + 0.24, dist],
+      pos: [0.0, cy + (isMug ? 0.46 : 0.24), dist],
       target: [tx, cy, 0],
     },
     {
       label: isMug ? 'Lado / Asa' : 'Lado der.',
-      pos: [dist * 0.92, cy + 0.34, dist * 0.36],
+      pos: [dist * 0.9, cy + (isMug ? 0.44 : 0.34), dist * 0.4],
       target: [tx, cy, 0],
     },
     {
       label: isMug ? 'Otro lado' : 'Lado izq.',
-      pos: [-dist * 0.92, cy + 0.34, dist * 0.36],
-      target: [isMug ? 0.05 : 0, cy, 0],
+      pos: [-dist * 0.9, cy + (isMug ? 0.44 : 0.34), dist * 0.4],
+      target: [isMug ? 0.02 : 0, cy, 0],
     },
     {
       label: 'Atrás',
-      pos: [0.0, cy + 0.26, -dist],
+      pos: [0.0, cy + (isMug ? 0.46 : 0.26), -dist],
       target: [tx, cy, 0],
     },
   ];
@@ -155,12 +188,14 @@ function frameSnapshotOnWhite(
   const sh = glCanvas.height;
   if (!sw || !sh) return null;
 
+  let probe: HTMLCanvasElement | null = null;
+  let out: HTMLCanvasElement | null = null;
   try {
     // Downsample briefly to locate tight non-transparent bounding box quickly
     const probeScale = Math.min(1, 180 / Math.max(sw, sh));
     const pw = Math.max(1, Math.round(sw * probeScale));
     const ph = Math.max(1, Math.round(sh * probeScale));
-    const probe = document.createElement('canvas');
+    probe = document.createElement('canvas');
     probe.width = pw;
     probe.height = ph;
     const pCtx = probe.getContext('2d', { willReadFrequently: true });
@@ -209,7 +244,7 @@ function frameSnapshotOnWhite(
       }
     }
 
-    const out = document.createElement('canvas');
+    out = document.createElement('canvas');
     out.width = outW;
     out.height = outH;
     const oCtx = out.getContext('2d');
@@ -242,6 +277,15 @@ function frameSnapshotOnWhite(
     return out.toDataURL('image/jpeg', 0.86);
   } catch {
     return null;
+  } finally {
+    if (probe) {
+      probe.width = 0;
+      probe.height = 0;
+    }
+    if (out) {
+      out.width = 0;
+      out.height = 0;
+    }
   }
 }
 
@@ -269,13 +313,31 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       scene: THREE.Scene;
       camera: THREE.PerspectiveCamera;
       controls: OrbitControls;
-      wrapCanvas: HTMLCanvasElement;
-      wrapTexture: THREE.CanvasTexture;
-      caseCanvas: HTMLCanvasElement;
-      caseTexture: THREE.CanvasTexture;
+      heroAniso: number;
+      detailAniso: number;
+      wrapCanvas: HTMLCanvasElement | null;
+      wrapTexture: THREE.CanvasTexture | null;
+      caseCanvas: HTMLCanvasElement | null;
+      caseTexture: THREE.CanvasTexture | null;
       ceramicGrain: THREE.CanvasTexture;
       ceramicBump: THREE.CanvasTexture;
       brushedGrain: THREE.CanvasTexture;
+      tpuBump: THREE.CanvasTexture;
+      flashFresnelTex: THREE.CanvasTexture | null;
+      bottomMugTex: THREE.CanvasTexture | null;
+      bottomTumblerTex: THREE.CanvasTexture | null;
+      oledScreenTex: THREE.CanvasTexture | null;
+      getAllTextures: () => THREE.Texture[];
+      ensureWrapTarget: (vesselId: VesselId) => {
+        canvas: HTMLCanvasElement;
+        texture: THREE.CanvasTexture;
+      };
+      ensureVesselTextures: (vesselId: VesselId) => {
+        flashFresnelTex: THREE.CanvasTexture | null;
+        bottomMugTex: THREE.CanvasTexture | null;
+        bottomTumblerTex: THREE.CanvasTexture | null;
+        oledScreenTex: THREE.CanvasTexture | null;
+      };
       vessel: VesselAssembly | null;
       contactShadowMesh: THREE.Mesh;
       contactShadowMat: THREE.MeshBasicMaterial;
@@ -285,9 +347,11 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       rimLight: THREE.DirectionalLight;
       fillLight: THREE.DirectionalLight;
       isSoftwareGl: boolean;
+      contextLost: boolean;
       currentVesselId: VesselId;
       transitionActive: boolean;
       autoRotateActive: boolean;
+      lastDrawKey: string;
       requestRender: () => void;
     } | null>(null);
 
@@ -296,11 +360,27 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
     const onZoomChangeRef = useRef(onZoomChange);
     onZoomChangeRef.current = onZoomChange;
     const lastReportedZoomRef = useRef(-1);
+    const latestPropsRef = useRef({
+      baseColor,
+      accentColor,
+      finish,
+      photoImage,
+      photoTransform,
+      textOverlay,
+    });
+    latestPropsRef.current = {
+      baseColor,
+      accentColor,
+      finish,
+      photoImage,
+      photoTransform,
+      textOverlay,
+    };
 
     useImperativeHandle(ref, () => ({
       captureSnapshot: () => {
         const engine = engineRef.current;
-        if (!engine) return null;
+        if (!engine || engine.contextLost) return null;
         engine.renderer.render(engine.scene, engine.camera);
         try {
           engine.renderer.getContext().finish();
@@ -311,7 +391,7 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       },
       captureMultiAngleSnapshots: () => {
         const engine = engineRef.current;
-        if (!engine) return [];
+        if (!engine || engine.contextLost) return [];
 
         const { renderer, scene, camera, controls, currentVesselId } = engine;
         const prevPos = camera.position.clone();
@@ -363,8 +443,7 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
         const engine = engineRef.current;
         if (!engine) return null;
         try {
-          const canvas =
-            engine.currentVesselId === 'funda_iphone' ? engine.caseCanvas : engine.wrapCanvas;
+          const { canvas } = engine.ensureWrapTarget(engine.currentVesselId);
           return canvas.toDataURL('image/png');
         } catch {
           return null;
@@ -472,44 +551,50 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       hemiLight.position.set(0, 12, 0);
       scene.add(hemiLight);
 
-      const keyLight = new THREE.DirectionalLight(0xfff9f0, isDarkPage ? 2.2 : 1.95);
+      const keyLight = new THREE.DirectionalLight(0xfff9f0, isDarkPage ? 2.25 : 2.0);
       keyLight.position.set(4.6, 7.2, 4.8);
       keyLight.castShadow = !isSoftwareGl;
-      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.mapSize.set(2048, 2048);
+      keyLight.shadow.radius = 3;
       keyLight.shadow.camera.near = 1;
       keyLight.shadow.camera.far = 20;
       keyLight.shadow.camera.left = -3.2;
       keyLight.shadow.camera.right = 3.2;
       keyLight.shadow.camera.top = 4.5;
       keyLight.shadow.camera.bottom = -1.5;
-      keyLight.shadow.bias = -0.0005;
+      keyLight.shadow.bias = -0.0004;
       keyLight.shadow.normalBias = 0.02;
       scene.add(keyLight);
 
       // Gentle rim + opposite fill separate white ceramic cleanly even on pure white pages
       const rimLight = new THREE.DirectionalLight(
         isDarkPage ? 0xcfe8ff : 0xcad6e6,
-        isDarkPage ? 1.55 : 0.9
+        isDarkPage ? 1.65 : 0.96
       );
       rimLight.position.set(-5.0, 4.4, -4.4);
       scene.add(rimLight);
 
-      const fillLight = new THREE.DirectionalLight(0xf3eef5, isDarkPage ? 0.45 : 0.65);
+      const fillLight = new THREE.DirectionalLight(0xf3eef5, isDarkPage ? 0.48 : 0.68);
       fillLight.position.set(-4.2, 2.2, 3.8);
       scene.add(fillLight);
 
-      // Glossy studio window softboxes for lifelike curved porcelain highlights (GPU only)
+      // Glossy studio window softboxes + overhead scrim for lifelike porcelain & sapphire reflections (GPU only)
       if (!isSoftwareGl) {
         RectAreaLightUniformsLib.init();
-        const softLeft = new THREE.RectAreaLight(0xffffff, 2.8, 1.0, 4.4);
+        const softLeft = new THREE.RectAreaLight(0xffffff, 3.0, 1.05, 4.6);
         softLeft.position.set(-2.9, 1.8, 2.5);
-        softLeft.lookAt(0, 1.1, 0);
+        softLeft.lookAt(0, 1.15, 0);
         scene.add(softLeft);
 
-        const softRight = new THREE.RectAreaLight(0xf1f7ff, 2.0, 0.85, 4.0);
+        const softRight = new THREE.RectAreaLight(0xf1f7ff, 2.2, 0.9, 4.2);
         softRight.position.set(3.1, 2.0, 2.0);
-        softRight.lookAt(0, 1.1, 0);
+        softRight.lookAt(0, 1.15, 0);
         scene.add(softRight);
+
+        const softTop = new THREE.RectAreaLight(0xfffaf2, 1.8, 3.2, 2.2);
+        softTop.position.set(0.2, 4.8, 1.2);
+        softTop.lookAt(0, 1.1, 0);
+        scene.add(softTop);
       }
 
       // Invisible shadow-catcher plane grounds the real directional shadow directly onto the webpage
@@ -523,8 +608,14 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       shadowCatcher.receiveShadow = true;
       scene.add(shadowCatcher);
 
+      // Tiered anisotropic filtering: sharp on hero wraps/brushed metal, moderate on micro-grain/shadows
+      const maxAniso = renderer.capabilities.getMaxAnisotropy();
+      const heroAniso = Math.min(8, maxAniso);
+      const detailAniso = Math.min(4, maxAniso);
+
       // Subtle feathered ambient occlusion contact shadow directly under the foot ring
       const shadowTex = createContactShadowTexture(512);
+      shadowTex.anisotropy = detailAniso;
       const contactShadowGeo = new THREE.PlaneGeometry(2.85, 2.85);
       contactShadowGeo.rotateX(-Math.PI / 2);
       const contactShadowMat = new THREE.MeshBasicMaterial({
@@ -535,7 +626,7 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       });
       const contactShadowMesh = new THREE.Mesh(contactShadowGeo, contactShadowMat);
       contactShadowMesh.position.set(
-        vesselId === 'taza' || vesselId === 'taza_conica' ? -0.14 : 0,
+        vesselId === 'taza' || vesselId === 'taza_conica' ? -0.18 : 0,
         0.001,
         0
       );
@@ -546,54 +637,140 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       );
       scene.add(contactShadowMesh);
 
-      // High-res sublimation wrap texture canvas (mugs / tumblers)
-      const wrapCanvas = document.createElement('canvas');
-      wrapCanvas.width = WRAP_CANVAS_WIDTH;
-      wrapCanvas.height = WRAP_CANVAS_HEIGHT;
-      if (vesselId !== 'funda_iphone') {
-        drawSublimationCanvas(wrapCanvas, {
-          vesselId,
-          baseColor,
-          image: photoImage,
-          photoTransform,
-          textOverlay,
-        });
-      }
-
-      const wrapTexture = new THREE.CanvasTexture(wrapCanvas);
-      wrapTexture.colorSpace = THREE.SRGBColorSpace;
-      wrapTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      wrapTexture.needsUpdate = true;
-
-      // Dedicated vertical 1024x2048 portrait canvas for iPhone case insert
-      const caseCanvas = document.createElement('canvas');
-      caseCanvas.width = CASE_CANVAS_WIDTH;
-      caseCanvas.height = CASE_CANVAS_HEIGHT;
-      if (vesselId === 'funda_iphone') {
-        drawSublimationCanvas(caseCanvas, {
-          vesselId,
-          baseColor,
-          image: photoImage,
-          photoTransform,
-          textOverlay,
-        });
-      }
-
-      const caseTexture = new THREE.CanvasTexture(caseCanvas);
-      caseTexture.colorSpace = THREE.SRGBColorSpace;
-      caseTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      caseTexture.needsUpdate = true;
-
+      // Shared base micro-detail maps allocated once on mount
       const ceramicGrain = createMicroGrainTexture('ceramic');
+      ceramicGrain.anisotropy = detailAniso;
       const ceramicBump = createCeramicBumpTexture(512);
+      ceramicBump.anisotropy = detailAniso;
       const brushedGrain = createMicroGrainTexture('brushed');
+      brushedGrain.anisotropy = heroAniso;
+      const tpuBump = createTpuBumpTexture(256);
+      tpuBump.anisotropy = detailAniso;
 
+      // Vessel-specific textures allocated lazily on first view to cut initial GPU memory (~12–15 MiB saved)
+      let wrapCanvas: HTMLCanvasElement | null = null;
+      let wrapTexture: THREE.CanvasTexture | null = null;
+      let caseCanvas: HTMLCanvasElement | null = null;
+      let caseTexture: THREE.CanvasTexture | null = null;
+      let flashFresnelTex: THREE.CanvasTexture | null = null;
+      let bottomMugTex: THREE.CanvasTexture | null = null;
+      let bottomTumblerTex: THREE.CanvasTexture | null = null;
+      let oledScreenTex: THREE.CanvasTexture | null = null;
+
+      const ensureWrapTarget = (targetVesselId: VesselId) => {
+        if (targetVesselId === 'funda_iphone') {
+          if (!caseCanvas || !caseTexture) {
+            caseCanvas = document.createElement('canvas');
+            caseCanvas.width = CASE_CANVAS_WIDTH;
+            caseCanvas.height = CASE_CANVAS_HEIGHT;
+            caseTexture = new THREE.CanvasTexture(caseCanvas);
+            configureTextureSampling(caseTexture, {
+              colorSpace: THREE.SRGBColorSpace,
+              wrap: THREE.ClampToEdgeWrapping,
+              anisotropy: heroAniso,
+            });
+            if (engineRef.current) {
+              engineRef.current.caseCanvas = caseCanvas;
+              engineRef.current.caseTexture = caseTexture;
+            }
+          }
+          return { canvas: caseCanvas, texture: caseTexture };
+        }
+        if (!wrapCanvas || !wrapTexture) {
+          wrapCanvas = document.createElement('canvas');
+          wrapCanvas.width = WRAP_CANVAS_WIDTH;
+          wrapCanvas.height = WRAP_CANVAS_HEIGHT;
+          wrapTexture = new THREE.CanvasTexture(wrapCanvas);
+          configureTextureSampling(wrapTexture, {
+            colorSpace: THREE.SRGBColorSpace,
+            wrap: THREE.ClampToEdgeWrapping,
+            anisotropy: heroAniso,
+          });
+          if (engineRef.current) {
+            engineRef.current.wrapCanvas = wrapCanvas;
+            engineRef.current.wrapTexture = wrapTexture;
+          }
+        }
+        return { canvas: wrapCanvas, texture: wrapTexture };
+      };
+
+      const ensureVesselTextures = (targetVesselId: VesselId) => {
+        if (targetVesselId === 'funda_iphone') {
+          if (!flashFresnelTex) {
+            flashFresnelTex = createFlashFresnelTexture(256);
+            flashFresnelTex.anisotropy = detailAniso;
+          }
+          if (!oledScreenTex) {
+            oledScreenTex = createOledScreenTexture(512, 1024);
+            oledScreenTex.anisotropy = heroAniso;
+          }
+        } else if (targetVesselId === 'taza' || targetVesselId === 'taza_conica') {
+          if (!bottomMugTex) {
+            bottomMugTex = createBottomStampTexture('ILUMINA', 'PORCELANA · STUDIO', false, 512);
+            bottomMugTex.anisotropy = detailAniso;
+          }
+        } else {
+          if (!bottomTumblerTex) {
+            bottomTumblerTex = createBottomStampTexture('304 ACERO', 'DOBLE PARED · INOX', true, 512);
+            bottomTumblerTex.anisotropy = detailAniso;
+          }
+        }
+        if (engineRef.current) {
+          engineRef.current.flashFresnelTex = flashFresnelTex;
+          engineRef.current.bottomMugTex = bottomMugTex;
+          engineRef.current.bottomTumblerTex = bottomTumblerTex;
+          engineRef.current.oledScreenTex = oledScreenTex;
+        }
+        return { flashFresnelTex, bottomMugTex, bottomTumblerTex, oledScreenTex };
+      };
+
+      const getAllTextures = (): THREE.Texture[] => {
+        const list: THREE.Texture[] = [
+          shadowTex,
+          ceramicGrain,
+          ceramicBump,
+          brushedGrain,
+          tpuBump,
+        ];
+        if (wrapTexture) list.push(wrapTexture);
+        if (caseTexture) list.push(caseTexture);
+        if (flashFresnelTex) list.push(flashFresnelTex);
+        if (bottomMugTex) list.push(bottomMugTex);
+        if (bottomTumblerTex) list.push(bottomTumblerTex);
+        if (oledScreenTex) list.push(oledScreenTex);
+        return list;
+      };
+
+      const initWrap = ensureWrapTarget(vesselId);
+      drawSublimationCanvas(initWrap.canvas, {
+        vesselId,
+        baseColor,
+        image: photoImage,
+        photoTransform,
+        textOverlay,
+      });
+      initWrap.texture.needsUpdate = true;
+
+      const initDrawKey = JSON.stringify([
+        vesselId,
+        baseColor,
+        photoImage?.currentSrc || photoImage?.src || '',
+        photoTransform,
+        textOverlay,
+      ]);
+
+      const initVesselTex = ensureVesselTextures(vesselId);
       const initialVessel = buildVesselAssembly({
         vesselId,
-        wrapTexture: vesselId === 'funda_iphone' ? caseTexture : wrapTexture,
+        wrapTexture: initWrap.texture,
         ceramicGrain,
         ceramicBump,
         brushedGrain,
+        tpuBump,
+        flashFresnelTex: initVesselTex.flashFresnelTex,
+        bottomMugTex: initVesselTex.bottomMugTex,
+        bottomTumblerTex: initVesselTex.bottomTumblerTex,
+        oledScreenTex: initVesselTex.oledScreenTex,
         baseColor,
         accentColor,
         finish,
@@ -602,45 +779,51 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       scene.add(initialVessel.group);
 
       // Coalesced on-demand rendering loop with software-WebGL pacing
-      let frameId = 0;
+      let rafId = 0;
+      let timeoutId = 0;
       let disposed = false;
+      let contextLost = false;
       let renderBusy = false;
       let renderDirty = false;
       let lastTime = performance.now();
 
       function afterDraw(cb: () => void) {
+        if (disposed || contextLost) return;
         const gl = renderer.getContext() as WebGL2RenderingContext;
         if (!gl || typeof gl.fenceSync !== 'function') {
-          frameId = window.setTimeout(cb, 80);
+          timeoutId = window.setTimeout(cb, 80);
           return;
         }
         const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
         gl.flush();
         const poll = () => {
-          if (disposed) {
+          if (disposed || contextLost) {
             if (sync) gl.deleteSync(sync);
             return;
           }
           const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
           if (state === gl.UNSIGNALED) {
-            frameId = window.setTimeout(poll, 5);
+            timeoutId = window.setTimeout(poll, 5);
           } else {
             if (sync) gl.deleteSync(sync);
-            frameId = window.setTimeout(cb, 80);
+            timeoutId = window.setTimeout(cb, 80);
           }
         };
-        frameId = window.setTimeout(poll, 5);
+        timeoutId = window.setTimeout(poll, 5);
       }
 
       const requestRender = () => {
-        if (disposed) return;
+        if (disposed || contextLost) return;
         if (renderBusy) {
           renderDirty = true;
           return;
         }
         renderBusy = true;
-        frameId = window.requestAnimationFrame(() => {
-          if (disposed) return;
+        rafId = window.requestAnimationFrame(() => {
+          if (disposed || contextLost) {
+            renderBusy = false;
+            return;
+          }
           renderDirty = false;
           const now = performance.now();
           const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
@@ -744,12 +927,33 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       controls.addEventListener('start', onControlStart);
       controls.addEventListener('change', onControlChange);
 
+      const onContextLost = (e: Event) => {
+        e.preventDefault();
+        contextLost = true;
+        renderBusy = false;
+        if (engineRef.current) engineRef.current.contextLost = true;
+        window.cancelAnimationFrame(rafId);
+        window.clearTimeout(timeoutId);
+      };
+      const onContextRestored = () => {
+        if (disposed) return;
+        contextLost = false;
+        if (engineRef.current) engineRef.current.contextLost = false;
+        for (const tex of getAllTextures()) {
+          tex.needsUpdate = true;
+        }
+        requestRender();
+      };
+      renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
+      renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
+
       const resizeObserver = new ResizeObserver(() => {
         if (disposed || !container) return;
         const w = Math.max(1, container.clientWidth);
         const h = Math.max(1, container.clientHeight);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
+        renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
         renderer.setSize(w, h, false);
         requestRender();
       });
@@ -760,6 +964,8 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
         scene,
         camera,
         controls,
+        heroAniso,
+        detailAniso,
         wrapCanvas,
         wrapTexture,
         caseCanvas,
@@ -767,6 +973,14 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
         ceramicGrain,
         ceramicBump,
         brushedGrain,
+        tpuBump,
+        flashFresnelTex,
+        bottomMugTex,
+        bottomTumblerTex,
+        oledScreenTex,
+        getAllTextures,
+        ensureWrapTarget,
+        ensureVesselTextures,
         vessel: initialVessel,
         contactShadowMesh,
         contactShadowMat,
@@ -776,9 +990,11 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
         rimLight,
         fillLight,
         isSoftwareGl,
+        contextLost: false,
         currentVesselId: vesselId,
         transitionActive: false,
         autoRotateActive: autoRotate && !isSoftwareGl,
+        lastDrawKey: initDrawKey,
         requestRender,
       };
 
@@ -789,8 +1005,10 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
 
       return () => {
         disposed = true;
-        window.cancelAnimationFrame(frameId);
-        window.clearTimeout(frameId);
+        window.cancelAnimationFrame(rafId);
+        window.clearTimeout(timeoutId);
+        renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+        renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
         resizeObserver.disconnect();
         controls.removeEventListener('start', onControlStart);
         controls.removeEventListener('change', onControlChange);
@@ -802,12 +1020,18 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
         shadowCatcherMat.dispose();
         contactShadowGeo.dispose();
         contactShadowMat.dispose();
-        shadowTex.dispose();
-        wrapTexture.dispose();
-        caseTexture.dispose();
-        ceramicGrain.dispose();
-        ceramicBump.dispose();
-        brushedGrain.dispose();
+        for (const tex of getAllTextures()) {
+          tex.dispose();
+        }
+        if (wrapCanvas) {
+          wrapCanvas.width = 0;
+          wrapCanvas.height = 0;
+        }
+        if (caseCanvas) {
+          caseCanvas.width = 0;
+          caseCanvas.height = 0;
+        }
+        scene.environment = null;
         envTex.dispose();
         renderer.dispose();
         if (renderer.domElement.parentNode === container) {
@@ -819,10 +1043,31 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // 2. Rebuild composite 3D vessel when switching models
+    // 2. Rebuild composite 3D vessel when switching models (redraw target canvas synchronously & lazy-load maps)
     useEffect(() => {
       const engine = engineRef.current;
       if (!engine || engine.currentVesselId === vesselId) return;
+
+      const latest = latestPropsRef.current;
+      const wrapTarget = engine.ensureWrapTarget(vesselId);
+      const drawKey = JSON.stringify([
+        vesselId,
+        latest.baseColor,
+        latest.photoImage?.currentSrc || latest.photoImage?.src || '',
+        latest.photoTransform,
+        latest.textOverlay,
+      ]);
+      drawSublimationCanvas(wrapTarget.canvas, {
+        vesselId,
+        baseColor: latest.baseColor,
+        image: latest.photoImage,
+        photoTransform: latest.photoTransform,
+        textOverlay: latest.textOverlay,
+      });
+      wrapTarget.texture.needsUpdate = true;
+      engine.lastDrawKey = drawKey;
+
+      const vesselTex = engine.ensureVesselTextures(vesselId);
 
       if (engine.vessel) {
         engine.scene.remove(engine.vessel.group);
@@ -831,13 +1076,18 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
 
       const next = buildVesselAssembly({
         vesselId,
-        wrapTexture: vesselId === 'funda_iphone' ? engine.caseTexture : engine.wrapTexture,
+        wrapTexture: wrapTarget.texture,
         ceramicGrain: engine.ceramicGrain,
         ceramicBump: engine.ceramicBump,
         brushedGrain: engine.brushedGrain,
-        baseColor,
-        accentColor,
-        finish,
+        tpuBump: engine.tpuBump,
+        flashFresnelTex: vesselTex.flashFresnelTex,
+        bottomMugTex: vesselTex.bottomMugTex,
+        bottomTumblerTex: vesselTex.bottomTumblerTex,
+        oledScreenTex: vesselTex.oledScreenTex,
+        baseColor: latest.baseColor,
+        accentColor: latest.accentColor,
+        finish: latest.finish,
         isSoftwareGl: engine.isSoftwareGl,
       });
       engine.scene.add(next.group);
@@ -845,7 +1095,7 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       engine.currentVesselId = vesselId;
 
       engine.contactShadowMesh.position.x =
-        vesselId === 'taza' || vesselId === 'taza_conica' ? -0.14 : 0;
+        vesselId === 'taza' || vesselId === 'taza_conica' ? -0.18 : 0;
       engine.contactShadowMesh.scale.set(
         vesselId === 'funda_iphone' ? 0.68 : 1,
         1,
@@ -857,55 +1107,94 @@ export const Studio3DViewer = forwardRef<Studio3DHandle, Studio3DViewerProps>(
       _camGoalTarget.set(...pose.target);
       engine.transitionActive = true;
       engine.requestRender();
-    }, [vesselId, baseColor, accentColor, finish]);
+    }, [vesselId]);
 
-    // 3. Redraw high-res sublimation wrap texture
+    // 3. Redraw high-res sublimation wrap texture (deduplicated against initial mount and vessel switch)
     useEffect(() => {
       const engine = engineRef.current;
       if (!engine) return;
-      const isCase = vesselId === 'funda_iphone';
-      const targetCanvas = isCase ? engine.caseCanvas : engine.wrapCanvas;
-      const targetTexture = isCase ? engine.caseTexture : engine.wrapTexture;
-      drawSublimationCanvas(targetCanvas, {
+      const drawKey = JSON.stringify([
+        vesselId,
+        baseColor,
+        photoImage?.currentSrc || photoImage?.src || '',
+        photoTransform,
+        textOverlay,
+      ]);
+      if (engine.lastDrawKey === drawKey) return;
+      engine.lastDrawKey = drawKey;
+
+      const wrapTarget = engine.ensureWrapTarget(vesselId);
+      drawSublimationCanvas(wrapTarget.canvas, {
         vesselId,
         baseColor,
         image: photoImage,
         photoTransform,
         textOverlay,
       });
-      targetTexture.needsUpdate = true;
+      wrapTarget.texture.needsUpdate = true;
       engine.requestRender();
     }, [vesselId, baseColor, photoImage, photoTransform, textOverlay]);
 
-    // 4. Live PBR material updates
+    // 4. Live PBR material updates (avoid shader recompiles on color-only edits)
     useEffect(() => {
       const engine = engineRef.current;
       if (!engine?.vessel) return;
 
       engine.vessel.baseMaterial.color.set(baseColor);
       engine.vessel.accentMaterial.color.set(accentColor);
-      const caseBumperMat = engine.vessel.group.userData
-        .caseBumperMat as THREE.MeshPhysicalMaterial | undefined;
-      if (caseBumperMat) {
-        caseBumperMat.color.set(accentColor);
-        caseBumperMat.needsUpdate = true;
+
+      const accentClones = engine.vessel.group.userData
+        .accentClones as THREE.MeshPhysicalMaterial[] | undefined;
+      if (accentClones) {
+        for (const clonedMat of accentClones) {
+          clonedMat.color.set(accentColor);
+        }
       }
-      const caseRimMat = engine.vessel.group.userData
-        .caseRimMat as THREE.MeshPhysicalMaterial | undefined;
-      if (caseRimMat) {
-        caseRimMat.color.set(accentColor);
-        caseRimMat.needsUpdate = true;
-      }
+
       applyFinishToMaterial(engine.vessel.baseMaterial, finish);
+      syncMaterialSurfaceMaps(
+        engine.vessel.baseMaterial,
+        finish,
+        engine.ceramicGrain,
+        engine.ceramicBump,
+        engine.brushedGrain
+      );
+
       applyFinishToMaterial(engine.vessel.wrapMaterial, finish);
-      engine.vessel.wrapMaterial.roughnessMap =
-        finish === 'metalico' ? engine.brushedGrain : engine.ceramicGrain;
-      engine.vessel.wrapMaterial.bumpMap =
-        finish === 'metalico' ? null : engine.ceramicBump;
-      engine.vessel.wrapMaterial.needsUpdate = true;
-      engine.vessel.accentMaterial.roughness = finish === 'mate' ? 0.54 : 0.11;
-      engine.vessel.accentMaterial.clearcoat = finish === 'mate' ? 0.08 : 1.0;
-      engine.vessel.accentMaterial.needsUpdate = true;
+      syncMaterialSurfaceMaps(
+        engine.vessel.wrapMaterial,
+        finish,
+        engine.ceramicGrain,
+        engine.ceramicBump,
+        engine.brushedGrain
+      );
+
+      const isMug = engine.currentVesselId === 'taza' || engine.currentVesselId === 'taza_conica';
+      if (isMug) {
+        applyFinishToMaterial(engine.vessel.accentMaterial, finish);
+        syncMaterialSurfaceMaps(
+          engine.vessel.accentMaterial,
+          finish,
+          engine.ceramicGrain,
+          engine.ceramicBump,
+          engine.brushedGrain
+        );
+        if (accentClones) {
+          for (const clonedMat of accentClones) {
+            applyFinishToMaterial(clonedMat, finish);
+            syncMaterialSurfaceMaps(
+              clonedMat,
+              finish,
+              engine.ceramicGrain,
+              engine.ceramicBump,
+              engine.brushedGrain
+            );
+          }
+        }
+      } else {
+        engine.vessel.accentMaterial.roughness = finish === 'mate' ? 0.56 : 0.1;
+        engine.vessel.accentMaterial.clearcoat = finish === 'mate' ? 0.06 : 1.0;
+      }
       engine.requestRender();
     }, [baseColor, accentColor, finish]);
 

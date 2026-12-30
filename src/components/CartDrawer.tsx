@@ -1,25 +1,49 @@
-import { useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Check, Copy, Download, FileText, Minus, Plus, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useDragControls } from 'motion/react';
+import { Check, Clock, Copy, Download, FileText, Minus, Plus, Tag, Trash2, X } from 'lucide-react';
 import { WHATSAPP_NUMBER } from '../data/iluminaData';
 import { useFocusTrap } from '../hooks/useFocusTrap';
-import type { CartItem } from '../types';
+import { validateCartCheckout } from '../lib/promoApi';
+import type { CartItem, ProductItem, PromoConfig, UserDiscountSession } from '../types';
+import {
+  computeCartPricingBreakdown,
+  computeProductPrice,
+  DEFAULT_PROMO_CONFIG,
+  formatCountdown,
+  formatDiscountSummaryText,
+  formatRdPrice,
+} from '../utils/pricing';
 
 interface CartDrawerProps {
   open: boolean;
   items: CartItem[];
+  products?: ProductItem[];
+  promoConfig?: PromoConfig;
+  activeDiscountSession?: UserDiscountSession | null;
+  promoSessionId?: string;
+  nowMs?: number;
   whatsappNumber?: string;
   onClose: () => void;
   onUpdateQty: (id: string, delta: number) => void;
   onRemove: (id: string) => void;
   onClear: () => void;
   onAddNew: () => void;
-  onRecordOrder?: (customerName: string, items: CartItem[], total: number) => void;
+  onRecordOrder?: (
+    customerName: string,
+    items: CartItem[],
+    total: number,
+    discountSummary?: string | null
+  ) => void;
 }
 
 export function CartDrawer({
   open,
   items,
+  products = [],
+  promoConfig = DEFAULT_PROMO_CONFIG,
+  activeDiscountSession = null,
+  promoSessionId = '',
+  nowMs = Date.now(),
   whatsappNumber,
   onClose,
   onUpdateQty,
@@ -30,15 +54,46 @@ export function CartDrawer({
 }: CartDrawerProps) {
   const [customerName, setCustomerName] = useState('');
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const [confirmClear, setConfirmClear] = useState(false);
   const drawerRef = useRef<HTMLElement | null>(null);
   const previewRef = useRef<HTMLTextAreaElement | null>(null);
+  const dragControls = useDragControls();
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 640
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   useFocusTrap(open, drawerRef, onClose);
 
-  const estimatedTotal = useMemo(
-    () => items.reduce((sum, item) => sum + item.priceFrom * item.quantity, 0),
-    [items]
+  useEffect(() => {
+    if (!open || items.length === 0) {
+      setConfirmClear(false);
+    }
+  }, [open, items.length]);
+
+  const breakdown = useMemo(
+    () =>
+      computeCartPricingBreakdown(
+        items,
+        products,
+        promoConfig,
+        activeDiscountSession,
+        nowMs,
+        false
+      ),
+    [items, products, promoConfig, activeDiscountSession, nowMs]
   );
+
+  const estimatedTotal = breakdown.total;
+  const remainingPromoMs =
+    breakdown.expiresAt && breakdown.expiresAt > nowMs ? breakdown.expiresAt - nowMs : 0;
 
   const triggerDownloadPng = (dataUrl: string, fileName: string) => {
     const link = document.createElement('a');
@@ -66,8 +121,18 @@ export function CartDrawer({
       const specs = [item.option, item.colorBase ? `Color base: ${item.colorBase}` : null]
         .filter(Boolean)
         .join(' · ');
+      const matchedProduct = products.find((p) => p.id === item.productId);
+      const baseLineTotal = item.priceFrom * item.quantity;
+      let priceFragment = `Precio base ${formatRdPrice(baseLineTotal)}`;
+      if (matchedProduct) {
+        const pInfo = computeProductPrice(matchedProduct, promoConfig, activeDiscountSession, nowMs);
+        if (pInfo.hasDiscount) {
+          const discountedLineTotal = pInfo.finalPrice * item.quantity;
+          priceFragment = `Base ${formatRdPrice(baseLineTotal)} → Con -${pInfo.discountPct}%: ${formatRdPrice(discountedLineTotal)}`;
+        }
+      }
       const parts = [
-        `${idx + 1}. ${item.productTitle} — ${item.quantity} ${item.unitLabel} (${specs}) · Ref. RD$${(item.priceFrom * item.quantity).toLocaleString('es-DO')}`,
+        `${idx + 1}. ${item.productTitle} — ${item.quantity} ${item.unitLabel} (${specs}) · ${priceFragment}`,
       ];
       if (item.designSpecs) {
         parts.push(
@@ -86,12 +151,41 @@ export function CartDrawer({
       return parts.join('\n');
     });
 
+    const pricingLines: string[] = [
+      `Subtotal (precio base): ${formatRdPrice(breakdown.baseSubtotal)}`,
+    ];
+    if (breakdown.manualOfferSavings > 0) {
+      pricingLines.push(`Descuento de catálogo: -${formatRdPrice(breakdown.manualOfferSavings)}`);
+    }
+    if (breakdown.personalDiscountAmount > 0 && breakdown.personalDiscountLabel) {
+      const codeTxt = breakdown.promoCode ? ` (${breakdown.promoCode})` : '';
+      pricingLines.push(
+        `Descuento personalizado (${breakdown.personalDiscountLabel})${codeTxt}: -${formatRdPrice(breakdown.personalDiscountAmount)}`
+      );
+    }
+    if (breakdown.volumeDiscountAmount > 0) {
+      pricingLines.push(
+        `Descuento por volumen (${breakdown.totalUnits}+ u. -${breakdown.volumeDiscountPct}%): -${formatRdPrice(breakdown.volumeDiscountAmount)}`
+      );
+    }
+    pricingLines.push(`Total a pagar: ${formatRdPrice(estimatedTotal)}`);
+
     const attachmentNote = hasDownloadableDesigns
       ? '\n\n(Adjunto los archivos PNG descargados del diseño para producción.)'
       : '';
 
-    return `${header}\n\n${lines.join('\n\n')}\n\nTotal estimado desde: RD$${estimatedTotal.toLocaleString('es-DO')}${attachmentNote}\nQuedo atento a confirmación de precio final y entrega.`;
-  }, [items, customerName, estimatedTotal, hasDownloadableDesigns]);
+    return `${header}\n\n${lines.join('\n\n')}\n\n${pricingLines.join('\n')}${attachmentNote}\nQuedo atento a confirmación de precio final y entrega.`;
+  }, [
+    items,
+    products,
+    promoConfig,
+    activeDiscountSession,
+    nowMs,
+    customerName,
+    estimatedTotal,
+    hasDownloadableDesigns,
+    breakdown,
+  ]);
 
   const whatsappHref = useMemo(() => {
     const encoded = encodeURIComponent(whatsappMessage);
@@ -124,7 +218,7 @@ export function CartDrawer({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
-          className="fixed inset-0 z-50 flex justify-end bg-[#0F1623]/45 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-end sm:items-stretch justify-center sm:justify-end bg-[#0F1623]/48 backdrop-blur-[3px]"
           onClick={onClose}
         >
           <motion.aside
@@ -133,38 +227,60 @@ export function CartDrawer({
             role="dialog"
             aria-modal="true"
             aria-labelledby="cart-drawer-title"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }}
-            className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl border-l border-gray-200 focus:outline-none"
+            drag={isMobileViewport ? 'y' : false}
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0.04, bottom: 0.55 }}
+            onDragEnd={(_, info) => {
+              if (isMobileViewport && (info.offset.y > 100 || info.velocity.y > 520)) {
+                onClose();
+              }
+            }}
+            initial={isMobileViewport ? { y: '100%' } : { x: '100%' }}
+            animate={isMobileViewport ? { y: 0 } : { x: 0 }}
+            exit={isMobileViewport ? { y: '100%' } : { x: '100%' }}
+            transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+            className="flex max-h-[92dvh] sm:max-h-none sm:h-full w-full max-w-md flex-col rounded-t-[32px] sm:rounded-none bg-white shadow-2xl border-t sm:border-t-0 sm:border-l border-gray-200 focus:outline-none overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-              <div>
-                <h2
-                  id="cart-drawer-title"
-                  className="font-display text-lg font-bold text-[#0F1623]"
+            {/* Mobile drag handle to swipe sheet closed */}
+            <div
+              onPointerDown={(e) => {
+                if (isMobileViewport) dragControls.start(e);
+              }}
+              className="flex flex-col cursor-grab active:cursor-grabbing sm:cursor-default touch-none select-none"
+            >
+              <span
+                aria-hidden="true"
+                className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-gray-300 sm:hidden"
+              />
+              <div className="flex items-center justify-between border-b border-gray-200 px-5 sm:px-6 py-3.5 sm:py-4">
+                <div>
+                  <h2
+                    id="cart-drawer-title"
+                    className="font-display text-lg font-bold text-[#0F1623]"
+                  >
+                    Tu pedido
+                  </h2>
+                  <p className="text-xs text-[#475467]">
+                    {items.length === 0
+                      ? 'Aún no has agregado productos'
+                      : `${items.length} ${items.length === 1 ? 'producto listo' : 'productos listos'} para cotizar`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Cerrar carrito"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-[#0F1623] transition-colors cursor-pointer"
                 >
-                  Tu pedido
-                </h2>
-                <p className="text-xs text-[#475467]">
-                  {items.length === 0
-                    ? 'Aún no has agregado productos'
-                    : `${items.length} ${items.length === 1 ? 'producto listo' : 'productos listos'} para cotizar`}
-                </p>
+                  <X className="h-5 w-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Cerrar carrito"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-[#0F1623] transition-colors cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-6 py-5">
+            <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5">
               {items.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center text-center py-12">
                   <div className="mb-5 flex items-center gap-2" aria-hidden="true">
@@ -218,7 +334,7 @@ export function CartDrawer({
                               type="button"
                               onClick={() => onRemove(item.id)}
                               aria-label={`Eliminar ${item.productTitle}`}
-                              className="rounded p-1.5 text-gray-400 hover:bg-gray-200/70 hover:text-gray-800 cursor-pointer"
+                              className="inline-flex h-11 w-11 sm:h-8 sm:w-8 -mr-2 -mt-2 sm:m-0 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-200/70 hover:text-gray-800 cursor-pointer"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -286,9 +402,9 @@ export function CartDrawer({
                                               )
                                             }
                                             aria-label={`Descargar vista ${angle.label}`}
-                                            className="text-[#D1116B] hover:text-[#A91657] cursor-pointer shrink-0"
+                                            className="inline-flex h-9 w-9 sm:h-6 sm:w-6 items-center justify-center rounded-md text-[#D1116B] hover:bg-[#FCE7F1] hover:text-[#A91657] cursor-pointer shrink-0"
                                           >
-                                            <Download className="h-3 w-3" aria-hidden="true" />
+                                            <Download className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
                                           </button>
                                         </figcaption>
                                       </figure>
@@ -358,7 +474,7 @@ export function CartDrawer({
                           {(item.printFileDataUrl ||
                             item.previewDataUrl ||
                             item.originalImageDataUrl) && (
-                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                            <div className="mt-2.5 flex flex-wrap items-center gap-2">
                               {item.printFileDataUrl && (
                                 <button
                                   type="button"
@@ -368,9 +484,9 @@ export function CartDrawer({
                                       `arte-impresion-${item.id}.png`
                                     )
                                   }
-                                  className="inline-flex h-7 items-center gap-1 rounded-md bg-[#D1116B] px-2.5 text-[11px] font-bold text-white hover:bg-[#B80F5E] transition-colors cursor-pointer"
+                                  className="inline-flex h-11 sm:h-8 items-center gap-1.5 rounded-md bg-[#D1116B] px-3 text-xs sm:text-[11px] font-bold text-white hover:bg-[#B80F5E] transition-colors cursor-pointer"
                                 >
-                                  <Download className="h-3 w-3" aria-hidden="true" />
+                                  <Download className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
                                   <span>Arte PNG</span>
                                 </button>
                               )}
@@ -383,9 +499,9 @@ export function CartDrawer({
                                       `vista-3d-${item.id}.png`
                                     )
                                   }
-                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-gray-300 bg-white px-2.5 text-[11px] font-bold text-[#0F1623] hover:bg-gray-50 transition-colors cursor-pointer"
+                                  className="inline-flex h-11 sm:h-8 items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 text-xs sm:text-[11px] font-bold text-[#0F1623] hover:bg-gray-50 transition-colors cursor-pointer"
                                 >
-                                  <Download className="h-3 w-3" aria-hidden="true" />
+                                  <Download className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
                                   <span>{item.printFileDataUrl ? 'Vista 3D PNG' : 'Descargar PNG'}</span>
                                 </button>
                               )}
@@ -398,9 +514,9 @@ export function CartDrawer({
                                       `foto-original-${item.id}.png`
                                     )
                                   }
-                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-gray-300 bg-white px-2.5 text-[11px] font-bold text-[#0F1623] hover:bg-gray-50 transition-colors cursor-pointer"
+                                  className="inline-flex h-11 sm:h-8 items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 text-xs sm:text-[11px] font-bold text-[#0F1623] hover:bg-gray-50 transition-colors cursor-pointer"
                                 >
-                                  <Download className="h-3 w-3" aria-hidden="true" />
+                                  <Download className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
                                   <span>Foto original</span>
                                 </button>
                               )}
@@ -414,7 +530,7 @@ export function CartDrawer({
                                 onClick={() => onUpdateQty(item.id, -1)}
                                 disabled={item.quantity <= 1}
                                 aria-label="Reducir cantidad"
-                                className="inline-flex h-8 w-8 items-center justify-center text-gray-600 hover:text-[#0F1623] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                                className="inline-flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center text-gray-600 hover:text-[#0F1623] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                               >
                                 <Minus className="h-3.5 w-3.5" />
                               </button>
@@ -425,7 +541,7 @@ export function CartDrawer({
                                 type="button"
                                 onClick={() => onUpdateQty(item.id, 1)}
                                 aria-label="Aumentar cantidad"
-                                className="inline-flex h-8 w-8 items-center justify-center text-gray-600 hover:text-[#0F1623] cursor-pointer"
+                                className="inline-flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center text-gray-600 hover:text-[#0F1623] cursor-pointer"
                               >
                                 <Plus className="h-3.5 w-3.5" />
                               </button>
@@ -449,7 +565,7 @@ export function CartDrawer({
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
                       placeholder="Ej. Carlos Pérez"
-                      className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-[#0F1623] placeholder:text-gray-400 focus:border-[#007A94] focus:outline-none"
+                      className="mt-1.5 min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base sm:text-sm text-[#0F1623] placeholder:text-gray-400 focus:border-[#007A94] focus:outline-none"
                     />
                   </div>
 
@@ -466,7 +582,7 @@ export function CartDrawer({
                       readOnly
                       rows={5}
                       value={whatsappMessage}
-                      className="w-full resize-none rounded-lg border border-gray-200 bg-gray-50 p-3 font-sans text-xs leading-relaxed text-[#344054] focus:border-[#007A94] focus:outline-none"
+                      className="w-full resize-none rounded-lg border border-gray-200 bg-gray-50 p-3 font-sans text-base sm:text-xs leading-relaxed text-[#344054] focus:border-[#007A94] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -474,12 +590,59 @@ export function CartDrawer({
             </div>
 
             {items.length > 0 && (
-              <div className="border-t border-gray-200 bg-[#FAFAFB] px-6 py-4 space-y-2.5">
-                <div className="flex items-baseline justify-between text-sm pb-1">
-                  <span className="text-[#475467]">Estimado desde</span>
-                  <span className="font-display text-lg font-extrabold tabular-nums text-[#0B0D12]">
-                    RD${estimatedTotal.toLocaleString('es-DO')}
-                  </span>
+              <div className="safe-pb border-t border-gray-200 bg-[#FAFAFB] px-5 sm:px-6 pt-4 space-y-2.5">
+                {remainingPromoMs > 0 && breakdown.personalDiscountAmount > 0 && (
+                  <div className="flex items-center justify-between gap-2 rounded-lg bg-[#FCE7F1]/75 px-3 py-1.5 text-[11px] font-bold text-[#960D50]">
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{breakdown.promoCode ?? 'Promo activa'}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 tabular-nums shrink-0">
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      <span>{formatCountdown(remainingPromoMs)}</span>
+                    </span>
+                  </div>
+                )}
+
+                <div className="space-y-1 text-xs">
+                  <div className="flex items-center justify-between text-[#475467]">
+                    <span>Subtotal (precio base)</span>
+                    <span className="tabular-nums font-medium">
+                      {formatRdPrice(breakdown.baseSubtotal)}
+                    </span>
+                  </div>
+                  {breakdown.manualOfferSavings > 0 && (
+                    <div className="flex items-center justify-between text-[#007A94]">
+                      <span>Descuento de catálogo</span>
+                      <span className="tabular-nums font-bold">
+                        -{formatRdPrice(breakdown.manualOfferSavings)}
+                      </span>
+                    </div>
+                  )}
+                  {breakdown.personalDiscountAmount > 0 && breakdown.personalDiscountLabel && (
+                    <div className="flex items-center justify-between text-[#D1116B]">
+                      <span>Descuento personalizado ({breakdown.personalDiscountLabel})</span>
+                      <span className="tabular-nums font-bold">
+                        -{formatRdPrice(breakdown.personalDiscountAmount)}
+                      </span>
+                    </div>
+                  )}
+                  {breakdown.volumeDiscountAmount > 0 && (
+                    <div className="flex items-center justify-between text-emerald-700">
+                      <span>
+                        Descuento por volumen ({breakdown.totalUnits}+ u. -{breakdown.volumeDiscountPct}%)
+                      </span>
+                      <span className="tabular-nums font-bold">
+                        -{formatRdPrice(breakdown.volumeDiscountAmount)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-baseline justify-between border-t border-gray-200 pt-2 text-sm">
+                    <span className="font-bold text-[#0B0D12]">Total a pagar</span>
+                    <span className="font-display text-lg font-extrabold tabular-nums text-[#0B0D12]">
+                      {formatRdPrice(estimatedTotal)}
+                    </span>
+                  </div>
                 </div>
 
                 {hasDownloadableDesigns && (
@@ -488,25 +651,42 @@ export function CartDrawer({
                   </p>
                 )}
 
-                <a
+                <motion.a
                   href={whatsappHref}
                   target="_blank"
                   rel="noopener noreferrer"
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => {
                     if (onRecordOrder && items.length > 0) {
-                      onRecordOrder(customerName.trim() || 'Cliente web', items, estimatedTotal);
+                      const immediateSummary = formatDiscountSummaryText(breakdown);
+                      onRecordOrder(
+                        customerName.trim() || 'Cliente web',
+                        items,
+                        estimatedTotal,
+                        immediateSummary
+                      );
+                      // Fire authoritative server checkout validation when Express backend is active
+                      void validateCartCheckout({
+                        items,
+                        catalog: products,
+                        promoConfig,
+                        activeSession: activeDiscountSession,
+                        sessionId: promoSessionId,
+                        nowMs,
+                        redeem: false,
+                      });
                     }
                   }}
-                  className="flex h-11 w-full items-center justify-center rounded-full bg-[#16A34A] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#15803D] whitespace-nowrap"
+                  className="flex h-12 w-full items-center justify-center rounded-full bg-[#15803D] px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#166534] whitespace-nowrap"
                 >
                   Enviar por WhatsApp
-                </a>
+                </motion.a>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="flex h-9 flex-1 items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-[#0F1623] hover:bg-gray-50 whitespace-nowrap cursor-pointer"
+                    className="flex h-11 sm:h-9 min-w-[140px] flex-1 items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-[#0F1623] hover:bg-gray-50 whitespace-nowrap cursor-pointer"
                   >
                     {copyState === 'copied' ? (
                       <>
@@ -523,13 +703,35 @@ export function CartDrawer({
                     )}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={onClear}
-                    className="h-9 rounded-md border border-gray-200 bg-white px-3 text-xs font-medium text-gray-600 hover:bg-gray-50 hover:text-[#0F1623] whitespace-nowrap cursor-pointer"
-                  >
-                    Vaciar
-                  </button>
+                  {confirmClear ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClear();
+                          setConfirmClear(false);
+                        }}
+                        className="h-11 sm:h-9 rounded-md bg-[#B91C1C] px-3 text-xs font-bold text-white hover:bg-[#991B1B] whitespace-nowrap cursor-pointer"
+                      >
+                        Confirmar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClear(false)}
+                        className="h-11 sm:h-9 rounded-md border border-gray-200 bg-white px-3 text-xs font-medium text-[#344054] hover:bg-gray-50 whitespace-nowrap cursor-pointer"
+                      >
+                        No
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClear(true)}
+                      className="h-11 sm:h-9 rounded-md border border-gray-200 bg-white px-3 text-xs font-medium text-[#475467] hover:bg-gray-50 hover:text-[#0F1623] whitespace-nowrap cursor-pointer"
+                    >
+                      Vaciar
+                    </button>
+                  )}
                 </div>
 
                 <p className="text-center text-[11px] text-[#475467]">

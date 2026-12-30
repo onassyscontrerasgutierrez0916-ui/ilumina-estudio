@@ -13,6 +13,12 @@ export const DEFAULT_SETTINGS: StoreSettings = {
 import IMG_CAMISETAS from '../assets/images/product_camisetas_1798076587422.jpg';
 import IMG_GORRAS from '../assets/images/product_gorras_1798076588314.jpg';
 import IMG_DTF from '../assets/images/product_dtf_1798076589478.jpg';
+import IMG_TAZAS from '../assets/images/product_tazas_11oz_1798527761554.jpg';
+import IMG_TAZA_MAGICA from '../assets/images/product_taza_magica_1798527760660.jpg';
+import IMG_TERMOS from '../assets/images/product_termos_1798527763755.jpg';
+import IMG_COJIN from '../assets/images/product_cojin_1798527762439.jpg';
+import IMG_JERSEY from '../assets/images/product_jersey_1798527762794.jpg';
+import IMG_TOTEBAG from '../assets/images/product_totebag_1798527763620.jpg';
 
 export const SUBLIMATION_GROUPS: SublimationGroup[] = [
   'Prendas',
@@ -97,8 +103,8 @@ const RAW_PRODUCTS: Omit<ProductItem, 'stock'>[] = [
     priceFrom: 550,
     priceLabel: 'RD$550',
     colorHex: '#00A8C8',
-    image: IMG_CAMISETAS,
-    imageAlt: 'Jersey deportivo sublimado a todo color',
+    image: IMG_JERSEY,
+    imageAlt: 'Jersey deportivo sublimado a todo color en tela dry-fit',
     optionLabel: 'Talla',
     options: ['S', 'M', 'L', 'XL', 'Mixto (lista de equipo)'],
     colorBaseOptions: ['Full print', 'Base blanca', 'A definir'],
@@ -137,8 +143,8 @@ const RAW_PRODUCTS: Omit<ProductItem, 'stock'>[] = [
     priceFrom: 220,
     priceLabel: 'RD$220',
     colorHex: '#00A8C8',
-    image: IMG_CAMISETAS,
-    imageAlt: 'Bolsa tote sublimada personalizada',
+    image: IMG_TOTEBAG,
+    imageAlt: 'Bolsa tote blanca de lona sublimada con gráfico geométrico multicolor',
     optionLabel: 'Tamaño',
     options: ['Estándar (35 × 40 cm)', 'Grande (40 × 45 cm)', 'Con zíper'],
     quickQuantities: [1, 12, 25, 50, 100],
@@ -157,8 +163,8 @@ const RAW_PRODUCTS: Omit<ProductItem, 'stock'>[] = [
     priceFrom: 200,
     priceLabel: 'RD$200',
     colorHex: '#00A8C8',
-    image: IMG_CAMISETAS,
-    imageAlt: 'Taza blanca personalizada mediante sublimación',
+    image: IMG_TAZAS,
+    imageAlt: 'Taza blanca de cerámica de 11 oz sublimada a todo color de arriba abajo',
     optionLabel: 'Capacidad',
     options: ['11 oz clásica', '15 oz grande', 'Con interior de color'],
     quickQuantities: [1, 6, 12, 24, 50],
@@ -176,8 +182,8 @@ const RAW_PRODUCTS: Omit<ProductItem, 'stock'>[] = [
     priceFrom: 300,
     priceLabel: 'RD$300',
     colorHex: '#00A8C8',
-    image: IMG_CAMISETAS,
-    imageAlt: 'Taza mágica termosensible personalizada',
+    image: IMG_TAZA_MAGICA,
+    imageAlt: 'Taza mágica negra mate revelando un diseño geométrico a todo color con calor',
     optionLabel: 'Acabado',
     options: ['Negro mate 11 oz', 'Negro brillante 11 oz', 'Asa de corazón'],
     quickQuantities: [1, 6, 12, 24],
@@ -195,8 +201,8 @@ const RAW_PRODUCTS: Omit<ProductItem, 'stock'>[] = [
     priceFrom: 500,
     priceLabel: 'RD$500',
     colorHex: '#00A8C8',
-    image: IMG_CAMISETAS,
-    imageAlt: 'Termo personalizado sublimado',
+    image: IMG_TERMOS,
+    imageAlt: 'Termo tumbler térmico de acero inoxidable de 20 oz sublimado con gráfico abstracto',
     optionLabel: 'Modelo',
     options: ['Tumbler 20 oz', 'Botella deportiva 600 ml', 'Termo con tapa popote'],
     quickQuantities: [1, 6, 12, 24],
@@ -214,8 +220,8 @@ const RAW_PRODUCTS: Omit<ProductItem, 'stock'>[] = [
     priceFrom: 450,
     priceLabel: 'RD$450',
     colorHex: '#00A8C8',
-    image: IMG_CAMISETAS,
-    imageAlt: 'Cojín sublimado personalizado',
+    image: IMG_COJIN,
+    imageAlt: 'Cojín decorativo cuadrado sublimado con diseño botánico geométrico multicolor',
     optionLabel: 'Tamaño',
     options: ['40 × 40 cm (con relleno)', '40 × 40 cm (solo funda)', 'Corazón o lentejuela'],
     quickQuantities: [1, 4, 12, 24],

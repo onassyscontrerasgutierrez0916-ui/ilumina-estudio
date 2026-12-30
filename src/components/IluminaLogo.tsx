@@ -26,7 +26,7 @@ export function IluminaLogo({
   if (safeUrl && failedUrl !== safeUrl) {
     return (
       <span
-        className="inline-flex max-w-[164px] sm:max-w-[200px] items-center shrink-0"
+        className="inline-flex max-w-[132px] min-[380px]:max-w-[164px] sm:max-w-[200px] items-center shrink-0"
         style={{ height: `${clampedHeight}px` }}
       >
         <img

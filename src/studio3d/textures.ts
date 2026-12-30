@@ -1,5 +1,11 @@
 import * as THREE from 'three';
+import { MUG_HANDLE_GAP_HALF } from './models';
 import type { PhotoTransform, TextOverlayState, VesselId } from './types';
+
+// Exact UV horizontal centers for +Z (front) and -Z (back) on LatheGeometry mug wrap sleeves
+const MUG_WRAP_SPAN = Math.PI * 2 - MUG_HANDLE_GAP_HALF * 2;
+const MUG_U_FRONT = (Math.PI * 1.5 - MUG_HANDLE_GAP_HALF) / MUG_WRAP_SPAN;
+const MUG_U_BACK = (Math.PI * 0.5 - MUG_HANDLE_GAP_HALF) / MUG_WRAP_SPAN;
 
 export interface SublimationDrawOptions {
   vesselId: VesselId;
@@ -12,7 +18,39 @@ export interface SublimationDrawOptions {
 export const WRAP_CANVAS_WIDTH = 2048;
 export const WRAP_CANVAS_HEIGHT = 1024;
 export const CASE_CANVAS_WIDTH = 1024;
-export const CASE_CANVAS_HEIGHT = 1620;
+// Matches the iPhone 18 Pro Max printable insert aspect (1.192 / 1.989 ≈ 0.5993) within <0.2%
+export const CASE_CANVAS_HEIGHT = 1712;
+
+// Shared tiling transforms so paired roughness + bump maps on the same material never drift
+export const CERAMIC_MAP_REPEAT: readonly [number, number] = [3, 2];
+export const BRUSHED_MAP_REPEAT: readonly [number, number] = [2, 3];
+export const TPU_MAP_REPEAT: readonly [number, number] = [6, 6];
+
+export function configureTextureSampling(
+  tex: THREE.Texture,
+  options: {
+    colorSpace: THREE.ColorSpace;
+    wrap?: THREE.Wrapping;
+    anisotropy?: number;
+    repeat?: readonly [number, number];
+  }
+): THREE.Texture {
+  tex.colorSpace = options.colorSpace;
+  const wrap = options.wrap ?? THREE.ClampToEdgeWrapping;
+  tex.wrapS = wrap;
+  tex.wrapT = wrap;
+  if (options.repeat) {
+    tex.repeat.set(options.repeat[0], options.repeat[1]);
+  }
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  if (options.anisotropy !== undefined) {
+    tex.anisotropy = options.anisotropy;
+  }
+  tex.needsUpdate = true;
+  return tex;
+}
 
 function isDarkColor(hex: string): boolean {
   const clean = hex.replace('#', '');
@@ -42,6 +80,8 @@ export function drawSublimationCanvas(
   // 1. Clear to transparent so unprinted areas reveal the true PBR porcelain/steel/insert body seamlessly
   ctx.save();
   ctx.clearRect(0, 0, W, H);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   const isDark = isDarkColor(options.baseColor);
 
   // 2. Uploaded Photo OR Tasteful Default Ilumina Estudio Sample Artwork
@@ -108,7 +148,7 @@ export function drawSublimationCanvas(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    const baseTx = isMug ? W * 0.75 : W * 0.5;
+    const baseTx = isMug ? W * MUG_U_FRONT : W * 0.5;
     const baseTy = isCase ? H * 0.52 : H * 0.5;
     const tx = baseTx + options.photoTransform.offsetX * (W * (isCase ? 0.35 : 0.25));
     const ty = baseTy + options.textOverlay.offsetY * H * 0.65;
@@ -224,8 +264,8 @@ function drawDefaultStudioArtwork(
   ctx.fill();
   ctx.restore();
 
-  // For mugs: render crisp brand emblem on BOTH front (+Z, u=0.75) and back (-Z, u=0.25) faces
-  const emblemCenters = isMug ? [W * 0.25, W * 0.75] : [W * 0.5];
+  // For mugs: render crisp brand emblem dead-center on BOTH front (+Z) and back (-Z) faces
+  const emblemCenters = isMug ? [W * MUG_U_BACK, W * MUG_U_FRONT] : [W * 0.5];
 
   for (const cx of emblemCenters) {
     const rings = [
@@ -286,20 +326,43 @@ export function createMicroGrainTexture(
   const ctx = canvas.getContext('2d');
   if (ctx) {
     if (type === 'brushed') {
-      ctx.fillStyle = '#808080';
+      // Roughness map multiplies material.roughness; keep mean ~0.84 for crisp anisotropic brushed streaks
+      ctx.fillStyle = '#D6D6D6';
       ctx.fillRect(0, 0, size, size);
+      let seed = 421;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
+      // Fine circumferential brushed stainless steel streaks
       for (let y = 0; y < size; y++) {
-        const shade = Math.floor(110 + (Math.random() - 0.5) * 44);
+        const base = 214 + Math.sin(y * 0.17) * 10 + (rand() - 0.5) * 44;
+        const shade = Math.max(170, Math.min(252, Math.floor(base)));
         ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
         ctx.fillRect(0, y, size, 1);
       }
+      // Subtle longer bright/dark metallic hairline passes
+      for (let i = 0; i < 420; i++) {
+        const y = Math.floor(rand() * size);
+        const x = Math.floor(rand() * size);
+        const len = 60 + Math.floor(rand() * 220);
+        const alpha = 0.08 + rand() * 0.16;
+        ctx.fillStyle = rand() > 0.45 ? `rgba(255,255,255,${alpha})` : `rgba(110,110,110,${alpha})`;
+        ctx.fillRect(x, y, len, 1);
+      }
     } else {
-      ctx.fillStyle = '#404040';
+      // Subtle micro-variation near 1.0 so mat.roughness accurately separates brillante (0.095) and mate (0.66)
+      ctx.fillStyle = '#F3F3F3';
       ctx.fillRect(0, 0, size, size);
       const imageData = ctx.getImageData(0, 0, size, size);
       const d = imageData.data;
+      let seed = 919;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
       for (let i = 0; i < d.length; i += 4) {
-        const v = Math.floor(52 + (Math.random() - 0.5) * 18);
+        const v = Math.floor(243 + (rand() - 0.5) * 16);
         d[i] = v;
         d[i + 1] = v;
         d[i + 2] = v;
@@ -310,11 +373,11 @@ export function createMicroGrainTexture(
   }
 
   const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(type === 'brushed' ? 2 : 3, type === 'brushed' ? 4 : 2);
-  // Linear data map (NoColorSpace)
-  tex.needsUpdate = true;
+  configureTextureSampling(tex, {
+    colorSpace: THREE.NoColorSpace,
+    wrap: THREE.RepeatWrapping,
+    repeat: type === 'brushed' ? BRUSHED_MAP_REPEAT : CERAMIC_MAP_REPEAT,
+  });
   return tex;
 }
 
@@ -330,13 +393,16 @@ export function createCeramicBumpTexture(size = 512): THREE.CanvasTexture {
   if (ctx) {
     const imgData = ctx.createImageData(size, size);
     const d = imgData.data;
+    const k1 = (Math.PI * 2) / size;
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
-        // Gentle concentric lathe/wheel ripple + ultra-fine glaze wave
+        // Seamless tileable multi-scale kiln-glaze undulation (wide range avoids 8-bit quantization banding)
         const wave =
-          Math.sin(y * 0.09) * 3.5 +
-          Math.sin(x * 0.045 + y * 0.03) * 2.5 +
-          Math.cos(x * 0.021 - y * 0.065) * 2.0;
+          Math.sin(y * k1 * 6) * 8.2 +
+          Math.sin(x * k1 * 4 + y * k1 * 3) * 9.5 +
+          Math.cos(x * k1 * 2 - y * k1 * 5) * 7.1 +
+          Math.sin(x * k1 * 11 - y * k1 * 7) * 4.2 +
+          Math.cos(x * k1 * 19 + y * k1 * 13) * 1.8;
         const v = Math.max(0, Math.min(255, Math.round(128 + wave)));
         const idx = (y * size + x) * 4;
         d[idx] = v;
@@ -348,10 +414,190 @@ export function createCeramicBumpTexture(size = 512): THREE.CanvasTexture {
     ctx.putImageData(imgData, 0, 0);
   }
   const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 2);
-  tex.needsUpdate = true;
+  configureTextureSampling(tex, {
+    colorSpace: THREE.NoColorSpace,
+    wrap: THREE.RepeatWrapping,
+    repeat: CERAMIC_MAP_REPEAT,
+  });
+  return tex;
+}
+
+/**
+ * Generates a fine stippled elastomer micro-grain bump map for matte rubberized TPU
+ * phone case bumpers and silicone bottle boots/grips.
+ */
+export function createTpuBumpTexture(size = 256): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const imgData = ctx.createImageData(size, size);
+    const d = imgData.data;
+    let seed = 733;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < d.length; i += 4) {
+      const v = Math.floor(104 + rand() * 48);
+      d[i] = v;
+      d[i + 1] = v;
+      d[i + 2] = v;
+      d[i + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  configureTextureSampling(tex, {
+    colorSpace: THREE.NoColorSpace,
+    wrap: THREE.RepeatWrapping,
+    repeat: TPU_MAP_REPEAT,
+  });
+  return tex;
+}
+
+/**
+ * Generates concentric optical Fresnel rings for the iPhone Adaptive True Tone flash lens.
+ */
+export function createFlashFresnelTexture(size = 256): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const cx = size / 2;
+    const cy = size / 2;
+    const rMax = size * 0.49;
+
+    const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, rMax);
+    grad.addColorStop(0, '#FFFDF5');
+    grad.addColorStop(0.28, '#F8EDD2');
+    grad.addColorStop(0.62, '#EFE2C3');
+    grad.addColorStop(0.88, '#D7C8A6');
+    grad.addColorStop(1, '#B8AA8B');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle concentric optical diffuser rings
+    for (let r = 14; r < rMax; r += 11) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 2.5, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(130,115,82,0.18)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+
+    // Center quad-LED emitter warmth glow
+    const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, rMax * 0.3);
+    core.addColorStop(0, 'rgba(255,250,225,0.95)');
+    core.addColorStop(1, 'rgba(255,244,204,0)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rMax * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  configureTextureSampling(tex, { colorSpace: THREE.SRGBColorSpace });
+  return tex;
+}
+
+/**
+ * Generates a subtle kiln-stamped or laser-etched bottom base mark for mugs and tumblers.
+ */
+export function createBottomStampTexture(
+  title: string,
+  subtitle: string,
+  isDark = false,
+  size = 512
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = isDark ? '#CBD3DC' : '#F3F4F6';
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle concentric lathe turning marks
+    const cx = size / 2;
+    const cy = size / 2;
+    for (let r = 20; r < size * 0.49; r += 8) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = isDark ? 'rgba(0,0,0,0.035)' : 'rgba(15,23,42,0.025)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    const ink = isDark ? 'rgba(30,41,59,0.58)' : 'rgba(71,85,105,0.42)';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.34, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = ink;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 38px "DM Sans", sans-serif';
+    ctx.fillText(title, cx, cy - 18);
+
+    ctx.font = '600 24px "DM Sans", sans-serif';
+    ctx.fillText(subtitle, cx, cy + 24);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  configureTextureSampling(tex, { colorSpace: THREE.SRGBColorSpace });
+  return tex;
+}
+
+/**
+ * Generates a realistic dark OLED display glass texture with subtle curved studio
+ * reflection sheen and razor-thin edge bezel detail for the front of the iPhone.
+ */
+export function createOledScreenTexture(sizeW = 512, sizeH = 1024): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = sizeW;
+  canvas.height = sizeH;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const bg = ctx.createLinearGradient(0, 0, sizeW, sizeH);
+    bg.addColorStop(0, '#0D131D');
+    bg.addColorStop(0.32, '#070A10');
+    bg.addColorStop(0.68, '#090D15');
+    bg.addColorStop(1, '#101826');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, sizeW, sizeH);
+
+    // Subtle soft diagonal studio window reflection across sleeping OLED glass
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(sizeW * 0.08, 0);
+    ctx.lineTo(sizeW * 0.56, 0);
+    ctx.lineTo(sizeW * 0.14, sizeH);
+    ctx.lineTo(-sizeW * 0.18, sizeH);
+    ctx.closePath();
+    const sheen = ctx.createLinearGradient(0, 0, sizeW * 0.5, sizeH * 0.65);
+    sheen.addColorStop(0, 'rgba(210,228,255,0.085)');
+    sheen.addColorStop(0.45, 'rgba(210,228,255,0.025)');
+    sheen.addColorStop(1, 'rgba(210,228,255,0)');
+    ctx.fillStyle = sheen;
+    ctx.fill();
+    ctx.restore();
+
+    // Very faint edge reflection mimicking 2.5D curved ceramic shield glass
+    ctx.strokeStyle = 'rgba(220,234,255,0.16)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(10, 10, sizeW - 20, sizeH - 20);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  configureTextureSampling(tex, { colorSpace: THREE.SRGBColorSpace });
   return tex;
 }
 
@@ -433,12 +679,18 @@ export function createPodiumSurfaceTextures(
         : `rgba(${palette.vein[0]},${palette.vein[1]},${palette.vein[2]},${0.12 + rand() * 0.2})`;
       cCtx.lineWidth = thick;
       cCtx.beginPath();
+      bCtx.beginPath();
       for (let x = 0; x <= size; x += 18) {
         const wave =
           Math.sin(x * 0.018 + i * 2.1) * (6 + rand() * 3) +
           Math.cos(x * 0.065 + i * 0.9) * 3;
-        if (x === 0) cCtx.moveTo(x, y + wave);
-        else cCtx.lineTo(x, y + wave);
+        if (x === 0) {
+          cCtx.moveTo(x, y + wave);
+          bCtx.moveTo(x, y + wave);
+        } else {
+          cCtx.lineTo(x, y + wave);
+          bCtx.lineTo(x, y + wave);
+        }
       }
       cCtx.stroke();
 
@@ -492,20 +744,13 @@ export function createPodiumSurfaceTextures(
   }
 
   const map = new THREE.CanvasTexture(colorCanvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = THREE.RepeatWrapping;
-  map.wrapT = THREE.RepeatWrapping;
-  map.needsUpdate = true;
+  configureTextureSampling(map, { colorSpace: THREE.SRGBColorSpace, wrap: THREE.RepeatWrapping });
 
   const roughnessMap = new THREE.CanvasTexture(roughCanvas);
-  roughnessMap.wrapS = THREE.RepeatWrapping;
-  roughnessMap.wrapT = THREE.RepeatWrapping;
-  roughnessMap.needsUpdate = true;
+  configureTextureSampling(roughnessMap, { colorSpace: THREE.NoColorSpace, wrap: THREE.RepeatWrapping });
 
   const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.wrapS = THREE.RepeatWrapping;
-  bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.needsUpdate = true;
+  configureTextureSampling(bumpMap, { colorSpace: THREE.NoColorSpace, wrap: THREE.RepeatWrapping });
 
   return { map, roughnessMap, bumpMap };
 }
@@ -537,8 +782,7 @@ export function createSpotlightPoolTexture(size = 1024): THREE.CanvasTexture {
     ctx.fillRect(0, 0, size, size);
   }
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
+  configureTextureSampling(tex, { colorSpace: THREE.SRGBColorSpace });
   return tex;
 }
 
@@ -568,8 +812,7 @@ export function createFloatingShadowTexture(size = 512): THREE.CanvasTexture {
     ctx.fillRect(0, 0, size, size);
   }
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
+  configureTextureSampling(tex, { colorSpace: THREE.SRGBColorSpace });
   return tex;
 }
 
@@ -601,7 +844,6 @@ export function createContactShadowTexture(size = 512): THREE.CanvasTexture {
     ctx.fillRect(0, 0, size, size);
   }
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
+  configureTextureSampling(tex, { colorSpace: THREE.SRGBColorSpace });
   return tex;
 }

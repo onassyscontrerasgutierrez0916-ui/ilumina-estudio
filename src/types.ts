@@ -24,6 +24,89 @@ export interface ProductItem {
   helperNote: string;
   sublimationGroup?: SublimationGroup;
   featured?: boolean;
+  visible?: boolean;
+  gallery?: string[];
+  aplicaPromoDinamica?: boolean;
+  descuentoMaxPct?: number | null;
+  precioMinimo?: number | null;
+}
+
+export type PromoTrigger = 'primera_visita' | 'ruleta' | 'carrito_abandonado';
+
+export interface PromoConfig {
+  enabled: boolean;
+  defaultDiscountPct: number;
+  durationHours: number;
+  durationMinutes: number;
+  message: string;
+  wheelEnabled: boolean;
+  wheelOptions: number[];
+  volumeDiscountEnabled: boolean;
+  volumeMinUnits: number;
+  volumeDiscountPct: number;
+  abandonedCartMinutes: number;
+}
+
+export interface UserDiscountSession {
+  sessionId: string;
+  discountPct: number;
+  promoCode: string;
+  trigger: PromoTrigger;
+  label: string;
+  startedAt: number;
+  expiresAt: number;
+  used: boolean;
+}
+
+export interface DynamicPriceResult {
+  basePrice: number;
+  finalPrice: number;
+  baseLabel: string;
+  finalLabel: string;
+  hasDiscount: boolean;
+  discountPct: number;
+  isDynamic: boolean;
+  source: 'none' | 'manual_offer' | 'dynamic';
+  badgeText: string | null;
+}
+
+export interface CartItemPricingBreakdown {
+  cartItemId: string;
+  productId: ProductId;
+  title: string;
+  quantity: number;
+  unitBasePrice: number;
+  unitEffectivePrice: number;
+  baseLineTotal: number;
+  manualOfferLineSavings: number;
+  personalDiscountLineSavings: number;
+  personalDiscountPct: number;
+  eligibleForDynamic: boolean;
+}
+
+export interface CartPricingBreakdown {
+  items: CartItemPricingBreakdown[];
+  totalUnits: number;
+  baseSubtotal: number;
+  manualOfferSavings: number;
+  personalDiscountPct: number;
+  personalDiscountLabel: string | null;
+  personalDiscountAmount: number;
+  volumeDiscountPct: number;
+  volumeDiscountAmount: number;
+  total: number;
+  promoCode: string | null;
+  expiresAt: number | null;
+  verifiedByServer: boolean;
+}
+
+export interface RecoveryLinkRecord {
+  token: string;
+  discountPct: number;
+  label: string;
+  createdAt: number;
+  expiresAt: number;
+  used: boolean;
 }
 
 export interface OrderStep {
@@ -93,6 +176,7 @@ export interface StoreOrder {
   status: OrderStatus;
   designSpecs?: string | null;
   designItems?: OrderDesignItem[];
+  discountSummary?: string | null;
 }
 
 export interface StoreSettings {
@@ -110,4 +194,3 @@ export interface HeroImagesConfig {
   left: string | null;
   right: string | null;
 }
-

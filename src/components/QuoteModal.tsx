@@ -18,7 +18,7 @@ interface QuoteModalProps {
   initialProductId: ProductId;
   preloadedDesign?: PreloadedDesign | null;
   onClose: () => void;
-  onAddToCart: (item: CartItem) => void;
+  onAddToCart: (item: CartItem, sourceRect?: DOMRect | null) => void;
 }
 
 interface ResolutionStatus {
@@ -231,13 +231,11 @@ export function QuoteModal({
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const safeQty = Math.max(selectedProduct.minQty, Number.isFinite(quantity) ? quantity : 1);
-    const { price: effectivePrice } = getEffectivePrice(selectedProduct);
-
     const newItem: CartItem = {
       id: `${selectedProduct.id}-${Date.now()}`,
       productId: selectedProduct.id,
       productTitle: selectedProduct.title,
-      priceFrom: effectivePrice,
+      priceFrom: selectedProduct.priceFrom,
       option: option || selectedProduct.options[0],
       colorBase: selectedProduct.colorBaseOptions
         ? colorBase || selectedProduct.colorBaseOptions[0]
@@ -251,7 +249,7 @@ export function QuoteModal({
       notes: notes.trim(),
     };
 
-    onAddToCart(newItem);
+    onAddToCart(newItem, dialogRef.current?.getBoundingClientRect() ?? null);
     setNotes('');
     clearFile(false);
   };
@@ -286,14 +284,14 @@ export function QuoteModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 8 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl border border-gray-200 focus:outline-none"
+            className="safe-pb relative max-h-[92dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-2xl bg-white shadow-2xl border border-gray-200 focus:outline-none"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white/95 backdrop-blur-sm px-6 py-4">
-              <div>
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-gray-200 bg-white/95 backdrop-blur-sm px-4 sm:px-6 py-3.5 sm:py-4">
+              <div className="min-w-0">
                 <h2
                   id="quote-modal-title"
-                  className="font-display text-xl font-bold tracking-tight text-[#0F1623]"
+                  className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#0F1623]"
                 >
                   Sube tu diseño y cotiza
                 </h2>
@@ -305,13 +303,13 @@ export function QuoteModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Cerrar ventana"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-[#0F1623] transition-colors cursor-pointer"
+                className="inline-flex h-11 w-11 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-[#0F1623] transition-colors cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-5">
+            <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-5">
               {/* Product selector — full sublimation catalog + embroidery & DTF */}
               <div>
                 <label
@@ -324,7 +322,7 @@ export function QuoteModal({
                   id="quote-product"
                   value={productId}
                   onChange={(e) => handleProductChange(e.target.value as ProductId)}
-                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm font-medium text-[#0F1623] focus:border-[#007A94] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base sm:text-sm font-medium text-[#0F1623] focus:border-[#007A94] focus:outline-none"
                 >
                   <optgroup label="Sublimación — Prendas">
                     {products.filter((i) => i.sublimationGroup === 'Prendas').map((item) => {
@@ -403,7 +401,7 @@ export function QuoteModal({
                     id="quote-option"
                     value={option}
                     onChange={(e) => setOption(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-[#0F1623] focus:border-[#007A94] focus:outline-none"
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base sm:text-sm text-[#0F1623] focus:border-[#007A94] focus:outline-none"
                   >
                     {selectedProduct.options.map((opt) => (
                       <option key={opt} value={opt}>
@@ -425,7 +423,7 @@ export function QuoteModal({
                       id="quote-color"
                       value={colorBase}
                       onChange={(e) => setColorBase(e.target.value)}
-                      className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-[#0F1623] focus:border-[#007A94] focus:outline-none"
+                      className="mt-1.5 min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base sm:text-sm text-[#0F1623] focus:border-[#007A94] focus:outline-none"
                     >
                       {selectedProduct.colorBaseOptions.map((c) => (
                         <option key={c} value={c}>
@@ -450,9 +448,9 @@ export function QuoteModal({
                     max={5000}
                     value={quantity}
                     onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
-                    className="w-24 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold tabular-nums text-[#0F1623] focus:border-[#007A94] focus:outline-none"
+                    className="min-h-[44px] w-24 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base sm:text-sm font-semibold tabular-nums text-[#0F1623] focus:border-[#007A94] focus:outline-none"
                   />
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     {selectedProduct.quickQuantities.map((preset) => {
                       const isSelected = quantity === preset;
                       return (
@@ -460,7 +458,7 @@ export function QuoteModal({
                           key={preset}
                           type="button"
                           onClick={() => setQuantity(preset)}
-                          className={`rounded-md border px-2.5 py-1.5 text-xs font-medium tabular-nums transition-colors cursor-pointer ${
+                          className={`min-h-[44px] sm:min-h-0 rounded-md border px-3 py-1.5 text-xs font-medium tabular-nums transition-colors cursor-pointer ${
                             isSelected
                               ? 'border-[#0F1623] bg-[#0F1623] text-white'
                               : 'border-gray-200 bg-[#FAFAFB] text-[#344054] hover:border-gray-400'
@@ -515,7 +513,7 @@ export function QuoteModal({
                       <button
                         type="button"
                         onClick={() => clearFile(true)}
-                        className="rounded-md px-3 py-2 text-xs font-medium text-[#344054] hover:bg-gray-200/70 hover:text-[#0F1623] whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex min-h-[44px] sm:min-h-0 items-center rounded-md px-3 py-2 text-xs font-medium text-[#344054] hover:bg-gray-200/70 hover:text-[#0F1623] whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         Quitar
                       </button>
@@ -589,7 +587,7 @@ export function QuoteModal({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Ej: logo en el pecho izquierdo (8 cm), entrega para el viernes."
-                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-[#0F1623] placeholder:text-gray-400 focus:border-[#007A94] focus:outline-none"
+                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base sm:text-sm text-[#0F1623] placeholder:text-gray-400 focus:border-[#007A94] focus:outline-none"
                 />
                 <p className="mt-1.5 text-xs text-[#475467]">{selectedProduct.helperNote}</p>
               </div>
