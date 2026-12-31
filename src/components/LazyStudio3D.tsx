@@ -19,7 +19,7 @@ export function LazyStudio3D(props: ComponentProps<typeof Studio3DSection>) {
   }, [near]);
 
   const placeholder = (
-    <div className="flex min-h-[900px] items-center justify-center text-sm text-gray-500">Cargando Estudio 3D…</div>
+    <div className="flex min-h-[1236px] lg:min-h-[900px] items-center justify-center text-sm text-gray-500">Cargando Estudio 3D…</div>
   );
 
   return <div ref={ref}>{near ? <Suspense fallback={placeholder}><Section {...props} /></Suspense> : placeholder}</div>;

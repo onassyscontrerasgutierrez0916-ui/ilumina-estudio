@@ -170,7 +170,7 @@ function getShortOptionLabel(opt: string): string {
   if (trimmed.length <= 6) return trimmed;
   const firstToken = trimmed.split(/[\s/(,-]/)[0];
   if (firstToken && firstToken.length <= 6) return firstToken;
-  return trimmed.slice(0, 5).trim();
+  return trimmed.slice(0, 10).trim();
 }
 
 function rubberBand(offset: number, dimension: number): number {
@@ -198,7 +198,6 @@ export function ProductShowcaseStage({
   const [isDragging, setIsDragging] = useState(false);
 
   const stageViewportRef = useRef<HTMLDivElement | null>(null);
-  const thumbRailRef = useRef<HTMLDivElement | null>(null);
   const dragControlsRef = useRef<{ stop: () => void } | null>(null);
   const wheelCooldownRef = useRef<number>(0);
   const transitioningRef = useRef<boolean>(false);
@@ -278,21 +277,6 @@ export function ProductShowcaseStage({
   useEffect(() => {
     setSelectedOptionIdx(0);
   }, [safeIndex]);
-
-  // Keep active thumbnail centered inside the bounded horizontal rail (> 10 products)
-  useEffect(() => {
-    if (productCount <= 10) return;
-    const rail = thumbRailRef.current;
-    if (!rail) return;
-    const activeBtn = rail.querySelector<HTMLElement>(`[data-thumb-idx="${safeIndex}"]`);
-    if (!activeBtn) return;
-    const targetLeft =
-      activeBtn.offsetLeft - rail.clientWidth / 2 + activeBtn.clientWidth / 2;
-    rail.scrollTo({
-      left: Math.max(0, targetLeft),
-      behavior: prefersReducedMotion ? 'auto' : 'smooth',
-    });
-  }, [safeIndex, productCount, prefersReducedMotion]);
 
   const activeProduct = products[safeIndex] ?? null;
   const prevIndex = productCount > 1 ? (safeIndex - 1 + productCount) % productCount : safeIndex;
@@ -900,68 +884,12 @@ export function ProductShowcaseStage({
             )}
           </div>
 
-          {/* Bottom-right peeking thumbnail — click to glide next product onto center stage */}
-          {nextProduct && (
-            <div className="flex flex-col items-center shrink-0">
-              <motion.button
-                type="button"
-                onClick={() => commitSlide(1)}
-                whileHover={prefersReducedMotion ? undefined : { y: -4, scale: 1.05 }}
-                whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
-                transition={{ duration: 0.2, ease: SLIDE_EASE }}
-                aria-label={`Siguiente: ${nextProduct.title}`}
-                className="group relative flex flex-col items-center cursor-pointer"
-              >
-                <div className="relative h-[62px] w-[76px] sm:h-[74px] sm:w-[92px] overflow-hidden rounded-[15px] shadow-[0_14px_26px_-14px_rgba(0,0,0,0.52)] ring-1 ring-white/28">
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.div
-                      key={`next-thumb-${nextProduct.id}`}
-                      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
-                      transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: SLIDE_EASE }}
-                      className="h-full w-full"
-                    >
-                      {failedImages[nextProduct.id] ? (
-                        <div className="flex h-full w-full items-center justify-center bg-white/15 px-1 text-[10px] font-semibold text-white line-clamp-2 text-center">
-                          {nextProduct.title}
-                        </div>
-                      ) : (
-                        <img
-                          src={nextProduct.image}
-                          alt={`Siguiente: ${nextProduct.title}`}
-                          referrerPolicy="no-referrer"
-                          draggable={false}
-                          onError={() =>
-                            setFailedImages((prev) => ({
-                              ...prev,
-                              [nextProduct.id]: true,
-                            }))
-                          }
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
-                      )}
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
-                <span
-                  aria-hidden="true"
-                  className="mt-1.5 h-1.5 w-[70%] rounded-full blur-[3px]"
-                  style={{ background: stageTheme.shadowColor }}
-                />
-                <span className="mt-0.5 max-w-[92px] truncate text-[10px] font-medium text-white/76 group-hover:text-white transition-colors">
-                  {nextProduct.title}
-                </span>
-              </motion.button>
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Bottom quick-jump navigation: dots (<= 10) or scrollable thumbnail rail (> 10) */}
-      {productCount > 1 && (
+      {/* Bottom quick-jump navigation: puntos (hasta 10 productos) */}
+      {productCount > 1 && productCount <= 10 && (
         <div className="relative z-20 px-4 pb-4 sm:px-7 sm:pb-5">
-          {productCount <= 10 ? (
             <div
               role="tablist"
               aria-label="Seleccionar producto"
@@ -990,57 +918,6 @@ export function ProductShowcaseStage({
                 );
               })}
             </div>
-          ) : (
-            <div className="flex flex-col items-center gap-2 border-t border-white/12 pt-3">
-              <div
-                ref={thumbRailRef}
-                role="tablist"
-                aria-label="Miniaturas del catálogo"
-                className="flex w-full items-center gap-2 overflow-x-auto pb-1 no-scrollbar snap-x"
-              >
-                {products.map((item, idx) => {
-                  const isCurrent = idx === safeIndex;
-                  return (
-                    <button
-                      key={item.id}
-                      data-thumb-idx={idx}
-                      type="button"
-                      role="tab"
-                      aria-selected={isCurrent}
-                      aria-label={`Ver ${item.title} (${idx + 1} de ${productCount})`}
-                      title={item.title}
-                      onClick={() => goToIndex(idx)}
-                      className={`relative h-12 w-12 shrink-0 snap-center overflow-hidden rounded-xl transition-all duration-200 cursor-pointer ${
-                        isCurrent
-                          ? 'ring-2 ring-white scale-105 opacity-100'
-                          : 'ring-1 ring-white/20 opacity-58 hover:opacity-90'
-                      }`}
-                    >
-                      {failedImages[item.id] ? (
-                        <span className="flex h-full w-full items-center justify-center bg-white/15 text-[10px] font-bold text-white">
-                          {idx + 1}
-                        </span>
-                      ) : (
-                        <img
-                          src={item.image}
-                          alt=""
-                          referrerPolicy="no-referrer"
-                          draggable={false}
-                          onError={() =>
-                            setFailedImages((prev) => ({
-                              ...prev,
-                              [item.id]: true,
-                            }))
-                          }
-                          className="h-full w-full object-cover"
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>
