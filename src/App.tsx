@@ -32,7 +32,7 @@ import { MobileBottomNav, type MobileNavTab } from './components/MobileBottomNav
 import { CinematicFilmModal } from './components/CinematicFilmModal';
 import { MobilePreviewModal } from './components/MobilePreviewModal';
 import { PointerTrail } from './components/PointerTrail';
-import { isTouch } from './lib/touch';
+import { isDesktop, isTouch } from './lib/touch';
 import {
   ProductCatalogSection,
   type CatalogFilter,
@@ -1091,7 +1091,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-[100dvh] flex flex-col theme-canvas">
-        <PointerTrail />
+        {!isDesktop && <PointerTrail />}
 
         {/* Top scroll progress hairline */}
         <motion.div
@@ -1236,7 +1236,7 @@ export default function App() {
             id="inicio"
             className="hidden md:block theme-surface pt-10 pb-14 lg:pt-14 lg:pb-16 overflow-hidden"
           >
-            <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-10">
+            <div className="mx-auto max-w-[1200px] xl:max-w-[1520px] px-4 sm:px-6 lg:px-10">
               <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-8">
                 <div className="lg:col-span-5">
                   <motion.p
@@ -1326,7 +1326,7 @@ export default function App() {
                 </div>
 
                 <motion.div
-                  style={isTouch ? undefined : { y: heroShowcaseY, scale: heroShowcaseScale }}
+                  style={isTouch || isDesktop ? undefined : { y: heroShowcaseY, scale: heroShowcaseScale }}
                   className="lg:col-span-7"
                 >
                   <HeroShowcase
@@ -1345,7 +1345,7 @@ export default function App() {
             aria-label="Ventajas de Ilumina Estudio"
             className="hidden md:block theme-trust-bar text-white pb-16 sm:pb-20"
           >
-            <div className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-5 pb-4 lg:px-10">
+            <div className="mx-auto max-w-[1200px] xl:max-w-[1520px] px-4 sm:px-6 pt-5 pb-4 lg:px-10">
               <div className="grid grid-cols-2 gap-y-3 sm:grid-cols-4 sm:divide-x sm:divide-white/20">
                 {TRUST_ITEMS.map((item, idx) => {
                   const Icon = TRUST_ICONS[item.id];
@@ -1434,7 +1434,7 @@ export default function App() {
             zIndexClass="z-30"
           >
             <section className="pt-12 pb-24 lg:pt-14 lg:pb-28">
-              <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-10">
+              <div className="mx-auto max-w-[1200px] xl:max-w-[1520px] px-4 sm:px-6 lg:px-10">
                 <div className="grid gap-6 lg:grid-cols-12 items-stretch">
                   <motion.div
                     initial={{ opacity: 0, x: -20, y: 14 }}
@@ -1535,7 +1535,7 @@ export default function App() {
                 aria-hidden="true"
                 viewBox="0 0 220 180"
                 fill="none"
-                style={isTouch ? undefined : { y: chevronY, rotate: chevronRotate }}
+                style={isTouch || isDesktop ? undefined : { y: chevronY, rotate: chevronRotate }}
                 className="pointer-events-none absolute -left-8 -bottom-10 h-56 w-56 text-white/[0.08]"
               >
                 <path
@@ -1545,7 +1545,7 @@ export default function App() {
                 <path d="M110 108L76 166H144L110 108Z" fill="currentColor" />
               </motion.svg>
 
-              <div className="relative z-10 mx-auto max-w-[1200px] px-4 sm:px-6 py-12 lg:px-10 lg:py-16">
+              <div className="relative z-10 mx-auto max-w-[1200px] xl:max-w-[1520px] px-4 sm:px-6 py-12 lg:px-10 lg:py-16">
                 <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
                   <div className="lg:pl-16">
                     <p className="text-[11px] font-semibold tracking-[0.1em] uppercase text-[#E8CA68]">
@@ -1584,7 +1584,7 @@ export default function App() {
 
         {/* Bottom footer bar (extra safe-area bottom padding on mobile so floating dock never overlaps) */}
         <footer className="bg-[#0B0D12] text-gray-300 pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-0">
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-5 px-4 sm:px-6 py-6 md:flex-row md:items-center md:justify-between lg:px-10">
+          <div className="mx-auto flex max-w-[1200px] xl:max-w-[1520px] flex-col gap-5 px-4 sm:px-6 py-6 md:flex-row md:items-center md:justify-between lg:px-10">
             <button
               type="button"
               onClick={handleOpenAdmin}

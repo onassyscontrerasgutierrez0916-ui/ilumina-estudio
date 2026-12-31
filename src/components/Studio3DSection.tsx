@@ -373,7 +373,7 @@ export function Studio3DSection({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <div className="mx-auto max-w-[1200px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] px-4 sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-[1200px] xl:max-w-[1520px] 2xl:max-w-[1640px] min-[2200px]:max-w-[2000px] px-4 sm:px-6 lg:px-10">
         {/* Heading */}
         <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>

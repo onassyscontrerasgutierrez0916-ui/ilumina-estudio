@@ -121,7 +121,7 @@ export function Header({
         scrolled ? 'shadow-[0_6px_24px_-18px_rgba(11,13,18,0.26)]' : ''
       }`}
     >
-      <div className="mx-auto flex h-[58px] md:h-[72px] max-w-[1200px] items-center justify-between gap-2 sm:gap-8 px-4 sm:px-6 lg:px-10">
+      <div className="mx-auto flex h-[58px] md:h-[72px] max-w-[1200px] xl:max-w-[1520px] items-center justify-between gap-2 sm:gap-8 px-4 sm:px-6 lg:px-10">
         <button
           type="button"
           onClick={onOpenAdmin}

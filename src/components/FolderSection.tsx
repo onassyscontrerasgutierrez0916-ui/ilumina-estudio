@@ -1,4 +1,4 @@
-import { isTouch } from '../lib/touch';
+import { isDesktop, isTouch } from '../lib/touch';
 import { useRef, useState, type ReactNode } from 'react';
 import {
   motion,
@@ -113,10 +113,10 @@ export function FolderSection({
     wrapperRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  if (prefersReducedMotion || isTouch) {
+  if (prefersReducedMotion || isTouch || isDesktop) {
     return (
       <div id={id} className={`relative -mt-6 pt-8 scroll-mt-16 ${zIndexClass}`}>
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-10">
+        <div className="mx-auto max-w-[1200px] xl:max-w-[1520px] px-4 sm:px-6 lg:px-10">
           <div className={`flex ${tabOffsetClassName}`}>
             <div
               className={`relative inline-flex items-center gap-2 rounded-t-2xl px-6 py-2.5 text-[11px] font-extrabold tracking-[0.09em] uppercase ${tabTextClassName}`}
@@ -162,7 +162,7 @@ export function FolderSection({
           transition={{ duration: 0.56, ease: [0.16, 1, 0.3, 1] }}
         >
           {/* Top stack: 3 Fanning Inner Document Sheets + Die-Cut Ear Tab + Unclipping Latch */}
-          <div className="relative mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-10">
+          <div className="relative mx-auto max-w-[1200px] xl:max-w-[1520px] px-4 sm:px-6 lg:px-10">
             {/* Sheet 1 — Left fanning sheet */}
             <motion.div
               aria-hidden="true"

@@ -1245,3 +1245,13 @@ button, summary, [role="button"] { -webkit-user-select: none; user-select: none;
 @media (pointer: coarse) {
   .glass-product-card--hero::before, .ai-rim-upload::before { animation: none; }
 }
+
+/* Escritorio: sin desenfoques ni brillos animados, que es lo que más traba al desplazar. */
+@media (min-width: 1024px) and (pointer: fine) {
+  *, *::before, *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .glass-product-card--hero::before, .ai-rim-upload::before { animation: none; }
+  header.theme-header, header { background-color: var(--site-surface); }
+}

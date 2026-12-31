@@ -1,3 +1,5 @@
+import { ProductDesktopGrid } from './ProductDesktopGrid';
+import { isDesktop } from '../lib/touch';
 import {
   useEffect,
   useMemo,
@@ -251,7 +253,7 @@ export function ProductCatalogSection({
 
   return (
     <section className="pt-10 pb-20 sm:pt-12 lg:pt-14 lg:pb-28">
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-[1200px] xl:max-w-[1520px] px-4 sm:px-6 lg:px-10">
         {/* Heading + editorial count peak */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -586,6 +588,18 @@ export function ProductCatalogSection({
                 </button>
               </div>
             </div>
+          ) : isDesktop ? (
+            <ProductDesktopGrid
+              products={visibleProducts}
+              favorites={favorites}
+              promoConfig={promoConfig}
+              activeDiscountSession={activeDiscountSession}
+              nowMs={nowMs}
+              resetKey={`${activeFilter}-${sortBy}-${searchQuery.trim().toLowerCase()}`}
+              onToggleFavorite={onToggleFavorite}
+              onOpenProduct={onOpenProduct}
+              onQuickAdd={onQuickAdd}
+            />
           ) : (
             <ProductShowcaseStage
               products={visibleProducts}
