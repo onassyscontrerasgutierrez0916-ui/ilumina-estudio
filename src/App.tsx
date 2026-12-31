@@ -32,6 +32,7 @@ import { MobileBottomNav, type MobileNavTab } from './components/MobileBottomNav
 import { CinematicFilmModal } from './components/CinematicFilmModal';
 import { MobilePreviewModal } from './components/MobilePreviewModal';
 import { PointerTrail } from './components/PointerTrail';
+import { isTouch } from './lib/touch';
 import {
   ProductCatalogSection,
   type CatalogFilter,
@@ -1325,7 +1326,7 @@ export default function App() {
                 </div>
 
                 <motion.div
-                  style={{ y: heroShowcaseY, scale: heroShowcaseScale }}
+                  style={isTouch ? undefined : { y: heroShowcaseY, scale: heroShowcaseScale }}
                   className="lg:col-span-7"
                 >
                   <HeroShowcase
@@ -1534,7 +1535,7 @@ export default function App() {
                 aria-hidden="true"
                 viewBox="0 0 220 180"
                 fill="none"
-                style={{ y: chevronY, rotate: chevronRotate }}
+                style={isTouch ? undefined : { y: chevronY, rotate: chevronRotate }}
                 className="pointer-events-none absolute -left-8 -bottom-10 h-56 w-56 text-white/[0.08]"
               >
                 <path

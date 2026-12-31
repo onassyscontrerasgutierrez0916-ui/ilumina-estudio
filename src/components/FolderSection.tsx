@@ -1,3 +1,4 @@
+import { isTouch } from '../lib/touch';
 import { useRef, useState, type ReactNode } from 'react';
 import {
   motion,
@@ -112,7 +113,7 @@ export function FolderSection({
     wrapperRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  if (prefersReducedMotion) {
+  if (prefersReducedMotion || isTouch) {
     return (
       <div id={id} className={`relative -mt-6 pt-8 scroll-mt-16 ${zIndexClass}`}>
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-10">
